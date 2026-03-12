@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { createClient } from '@libsql/client';
 import path from 'path';
 import fs from 'fs';
 
@@ -139,7 +139,6 @@ CREATE TABLE IF NOT EXISTS worktrees (
   cleaned_at INTEGER
 );
 
--- Indexes for common queries
 CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_column ON tasks("column");
@@ -152,17 +151,15 @@ CREATE INDEX IF NOT EXISTS idx_memory_agent ON memory_entries(agent_id);
 CREATE INDEX IF NOT EXISTS idx_worktrees_project ON worktrees(project_id);
 `;
 
-export function runMigrations() {
+export async function runMigrations(): Promise<void> {
   ensureDbDir();
-  const sqlite = new Database(DB_PATH);
-  sqlite.pragma('journal_mode = WAL');
-  sqlite.pragma('foreign_keys = ON');
-  sqlite.exec(MIGRATION_SQL);
-  sqlite.close();
+  const client = createClient({ url: `file:${DB_PATH}` });
+  const statements = MIGRATION_SQL
+    .split(';')
+    .map(s => s.trim())
+    .filter(s => s.length > 0)
+    .map(s => ({ sql: s + ';' }));
+  await client.batch(statements, 'write');
+  client.close();
   console.log('[DB] Migrations completed successfully');
-}
-
-// Run directly if called as script
-if (require.main === module) {
-  runMigrations();
 }

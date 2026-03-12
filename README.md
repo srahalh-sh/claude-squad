@@ -18,17 +18,9 @@ A multi-agent AI development dashboard built on top of the Claude CLI. Coordinat
 
 ## Requirements
 
-- **Node.js** 18+
+- **Node.js** 18+ (any version — no native compilation required)
 - **Claude CLI** installed and authenticated (`claude --version` should work)
 - **Git** (for worktree management)
-- **macOS**: Xcode Command Line Tools — required to compile `better-sqlite3` (native C++ module)
-  ```bash
-  xcode-select --install
-  ```
-- **Linux**: `build-essential` and `python3`
-  ```bash
-  sudo apt-get install build-essential python3
-  ```
 - Optional: GitHub CLI (`gh`) for PR automation
 - Optional: Jira credentials for issue sync
 

@@ -28,7 +28,7 @@ export class MemoryStore {
       updatedAt: timestamp,
     };
 
-    db.insert(schema.memoryEntries).values(entry).run();
+    await db.insert(schema.memoryEntries).values(entry);
 
     return entry;
   }
@@ -47,13 +47,12 @@ export class MemoryStore {
       conditions.push(eq(schema.memoryEntries.type, input.type));
     }
 
-    const results = db
+    const results = await db
       .select()
       .from(schema.memoryEntries)
       .where(and(...conditions))
       .orderBy(desc(schema.memoryEntries.confidence))
-      .limit(input.limit || 20)
-      .all();
+      .limit(input.limit || 20);
 
     // Filter by query text in key or content
     const query = input.query.toLowerCase();
@@ -77,12 +76,11 @@ export class MemoryStore {
       conditions.push(eq(schema.memoryEntries.agentId, agentId));
     }
 
-    const results = db
+    const results = await db
       .select()
       .from(schema.memoryEntries)
       .where(and(...conditions))
-      .orderBy(desc(schema.memoryEntries.updatedAt))
-      .all();
+      .orderBy(desc(schema.memoryEntries.updatedAt));
 
     return results.map(this.mapToMemoryEntry);
   }
@@ -136,10 +134,9 @@ export class MemoryStore {
     updates: Partial<Pick<MemoryEntry, "content" | "confidence" | "key" | "context">>
   ): Promise<void> {
     const db = getDb();
-    db.update(schema.memoryEntries)
+    await db.update(schema.memoryEntries)
       .set({ ...updates, updatedAt: now() })
-      .where(eq(schema.memoryEntries.id, id))
-      .run();
+      .where(eq(schema.memoryEntries.id, id));
   }
 
   /**
@@ -147,9 +144,8 @@ export class MemoryStore {
    */
   async deleteMemory(id: string): Promise<void> {
     const db = getDb();
-    db.delete(schema.memoryEntries)
-      .where(eq(schema.memoryEntries.id, id))
-      .run();
+    await db.delete(schema.memoryEntries)
+      .where(eq(schema.memoryEntries.id, id));
   }
 
   /**
@@ -157,20 +153,18 @@ export class MemoryStore {
    */
   private async markUsed(id: string): Promise<void> {
     const db = getDb();
-    const entry = db
+    const [entry] = await db
       .select()
       .from(schema.memoryEntries)
-      .where(eq(schema.memoryEntries.id, id))
-      .get();
+      .where(eq(schema.memoryEntries.id, id));
 
     if (entry) {
-      db.update(schema.memoryEntries)
+      await db.update(schema.memoryEntries)
         .set({
           usageCount: (entry.usageCount || 0) + 1,
           lastUsedAt: now(),
         })
-        .where(eq(schema.memoryEntries.id, id))
-        .run();
+        .where(eq(schema.memoryEntries.id, id));
     }
   }
 

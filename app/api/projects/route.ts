@@ -7,7 +7,7 @@ import { generateId, now } from "@/lib/utils";
 export async function GET() {
   try {
     const db = getDb();
-    const projects = db.select().from(schema.projects).all();
+    const projects = await db.select().from(schema.projects);
     return NextResponse.json(projects);
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const id = generateId();
     const timestamp = now();
 
-    db.insert(schema.projects)
+    await db.insert(schema.projects)
       .values({
         id,
         name,
@@ -37,10 +37,9 @@ export async function POST(req: Request) {
         githubRepo: githubRepo || null,
         createdAt: timestamp,
         updatedAt: timestamp,
-      })
-      .run();
+      });
 
-    const project = db.select().from(schema.projects).where(eq(schema.projects.id, id)).get();
+    const [project] = await db.select().from(schema.projects).where(eq(schema.projects.id, id));
     return NextResponse.json(project);
   } catch (error) {
     return NextResponse.json({ error: String(error) }, { status: 500 });

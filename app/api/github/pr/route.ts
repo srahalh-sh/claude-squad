@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     }
 
     const db = getDb();
-    const task = db.select().from(schema.tasks).where(eq(schema.tasks.id, taskId)).get();
+    const [task] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, taskId));
     if (!task) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     });
 
     // Update task with PR info
-    db.update(schema.tasks)
+    await db.update(schema.tasks)
       .set({
         githubPrUrl: pr.url,
         githubPrNumber: pr.number,
@@ -49,8 +49,7 @@ export async function POST(req: Request) {
         updatedAt: now(),
         completedAt: now(),
       })
-      .where(eq(schema.tasks.id, taskId))
-      .run();
+      .where(eq(schema.tasks.id, taskId));
 
     return NextResponse.json(pr);
   } catch (error) {

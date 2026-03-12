@@ -15,11 +15,10 @@ export async function POST(
     const db = getDb();
 
     // Validate task exists
-    const task = db
+    const [task] = await db
       .select()
       .from(schema.tasks)
-      .where(eq(schema.tasks.id, id))
-      .get();
+      .where(eq(schema.tasks.id, id));
 
     if (!task) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
@@ -34,11 +33,10 @@ export async function POST(
     }
 
     // Validate agent exists and is active
-    const agent = db
+    const [agent] = await db
       .select()
       .from(schema.agents)
-      .where(eq(schema.agents.id, task.assignedAgentId))
-      .get();
+      .where(eq(schema.agents.id, task.assignedAgentId));
 
     if (!agent) {
       return NextResponse.json({ error: 'Assigned agent not found' }, { status: 404 });

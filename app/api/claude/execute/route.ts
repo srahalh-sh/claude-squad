@@ -34,11 +34,10 @@ export async function POST(request: NextRequest) {
   const db = getDb();
 
   // Fetch agent config
-  const agent = await db
+  const [agent] = await db
     .select()
     .from(schema.agents)
-    .where(eq(schema.agents.id, agentId))
-    .get();
+    .where(eq(schema.agents.id, agentId));
 
   if (!agent) {
     return NextResponse.json({ error: `Agent ${agentId} not found` }, { status: 404 });
@@ -70,7 +69,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Persist session to DB
-    db.insert(schema.agentSessions)
+    await db.insert(schema.agentSessions)
       .values({
         id: sessionId,
         agentId,
@@ -85,8 +84,7 @@ export async function POST(request: NextRequest) {
         costUsd: 0,
         outputLog: null,
         errorMessage: null,
-      })
-      .run();
+      });
 
     return NextResponse.json({
       sessionId,

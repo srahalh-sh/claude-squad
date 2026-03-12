@@ -8,7 +8,7 @@ import { decrypt } from "@/lib/encryption";
 export async function GET() {
   try {
     const db = getDb();
-    const allSettings = db.select().from(schema.settings).all();
+    const allSettings = await db.select().from(schema.settings);
 
     const result: Record<string, string> = {};
     for (const s of allSettings) {
@@ -29,21 +29,18 @@ export async function PATCH(req: Request) {
     const timestamp = now();
 
     for (const [key, value] of Object.entries(updates)) {
-      const existing = db
+      const [existing] = await db
         .select()
         .from(schema.settings)
-        .where(eq(schema.settings.key, key))
-        .get();
+        .where(eq(schema.settings.key, key));
 
       if (existing) {
-        db.update(schema.settings)
+        await db.update(schema.settings)
           .set({ value, updatedAt: timestamp })
-          .where(eq(schema.settings.key, key))
-          .run();
+          .where(eq(schema.settings.key, key));
       } else {
-        db.insert(schema.settings)
-          .values({ key, value, updatedAt: timestamp })
-          .run();
+        await db.insert(schema.settings)
+          .values({ key, value, updatedAt: timestamp });
       }
     }
 

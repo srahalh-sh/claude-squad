@@ -7,11 +7,11 @@ import { decrypt } from "@/lib/encryption";
 import { generateId, now } from "@/lib/utils";
 import type { TaskPriority, KanbanColumn } from "@/types/task";
 
-function getJiraClient(): JiraClient | null {
+async function getJiraClient(): Promise<JiraClient | null> {
   const db = getDb();
-  const baseUrl = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl")).get();
-  const email = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email")).get();
-  const apiToken = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken")).get();
+  const [baseUrl] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl"));
+  const [email] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email"));
+  const [apiToken] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken"));
 
   if (!baseUrl || !email || !apiToken) return null;
 
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "projectId is required" }, { status: 400 });
     }
 
-    const client = getJiraClient();
+    const client = await getJiraClient();
     if (!client) {
       return NextResponse.json({ error: "Jira not configured" }, { status: 400 });
     }
@@ -77,18 +77,17 @@ export async function POST(req: Request) {
 
     for (const issue of issues) {
       // Skip if already imported
-      const existing = db
+      const [existing] = await db
         .select()
         .from(schema.tasks)
-        .where(eq(schema.tasks.jiraKey, issue.key))
-        .get();
+        .where(eq(schema.tasks.jiraKey, issue.key));
 
       if (existing) continue;
 
       const { status, column } = mapJiraStatus(issue.status);
       const id = generateId();
 
-      db.insert(schema.tasks)
+      await db.insert(schema.tasks)
         .values({
           id,
           projectId,
@@ -103,8 +102,7 @@ export async function POST(req: Request) {
           orderIndex: imported.length,
           createdAt: timestamp,
           updatedAt: timestamp,
-        })
-        .run();
+        });
 
       imported.push(issue.key);
     }

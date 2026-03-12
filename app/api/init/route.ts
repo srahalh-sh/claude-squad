@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { runMigrations } from '@/lib/db/migrate';
+import { initDb } from '@/lib/db';
 import { seedDefaultAgents } from '@/lib/db/seed';
 
 export async function POST() {
   try {
-    runMigrations();
-    seedDefaultAgents();
+    await initDb();
+    await seedDefaultAgents();
     return NextResponse.json({ success: true, message: 'Database initialized' });
   } catch (error) {
     console.error('[API /init] Error:', error);

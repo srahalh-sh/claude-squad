@@ -41,7 +41,7 @@ export class TeamLeadAgent {
     epicDescription: string,
     projectId: string
   ): Promise<SubTask[]> {
-    const teamLead = this.getTeamLeadAgent();
+    const teamLead = await this.getTeamLeadAgent();
     if (!teamLead) {
       // Fallback: return a single task representing the whole epic
       return [
@@ -146,12 +146,11 @@ Output ONLY a valid JSON array, no additional text.`;
       if (capScore > 0) reasons.push(`capability match`);
 
       // Workload penalty: count active tasks
-      const activeTasks = db
+      const allAgentTasks = await db
         .select()
         .from(schema.tasks)
-        .where(eq(schema.tasks.assignedAgentId, agent.id))
-        .all()
-        .filter((t) => t.column === 'in_progress');
+        .where(eq(schema.tasks.assignedAgentId, agent.id));
+      const activeTasks = allAgentTasks.filter((t) => t.column === 'in_progress');
       const workloadPenalty = activeTasks.length * 10;
       score -= workloadPenalty;
       if (workloadPenalty > 0) reasons.push(`${activeTasks.length} active task(s)`);
@@ -182,7 +181,7 @@ Output ONLY a valid JSON array, no additional text.`;
    * Reviews completed work (diff) before PR creation.
    */
   async reviewWork(task: Task, diff: string): Promise<ReviewResult> {
-    const teamLead = this.getTeamLeadAgent();
+    const teamLead = await this.getTeamLeadAgent();
     if (!teamLead) {
       return {
         approved: true,
@@ -263,13 +262,13 @@ Output ONLY valid JSON, no additional text.`;
   // Private helpers
   // -------------------------------------------------------------------------
 
-  private getTeamLeadAgent(): typeof schema.agents.$inferSelect | null {
+  private async getTeamLeadAgent(): Promise<typeof schema.agents.$inferSelect | null> {
     const db = getDb();
-    return db
+    const [row] = await db
       .select()
       .from(schema.agents)
-      .where(eq(schema.agents.role, 'team_lead'))
-      .get() ?? null;
+      .where(eq(schema.agents.role, 'team_lead'));
+    return row ?? null;
   }
 
   private roleTaskScore(role: string, task: Task): number {

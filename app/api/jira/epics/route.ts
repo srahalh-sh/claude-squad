@@ -5,11 +5,11 @@ import * as schema from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { decrypt } from "@/lib/encryption";
 
-function getJiraClient(): JiraClient | null {
+async function getJiraClient(): Promise<JiraClient | null> {
   const db = getDb();
-  const baseUrl = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl")).get();
-  const email = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email")).get();
-  const apiToken = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken")).get();
+  const [baseUrl] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl"));
+  const [email] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email"));
+  const [apiToken] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken"));
 
   if (!baseUrl || !email || !apiToken) return null;
 
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const epicKey = searchParams.get("epicKey");
     const projectKey = searchParams.get("projectKey");
 
-    const client = getJiraClient();
+    const client = await getJiraClient();
     if (!client) {
       return NextResponse.json({ error: "Jira not configured" }, { status: 400 });
     }
