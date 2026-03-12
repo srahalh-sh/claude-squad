@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ExternalLink, Pencil, Trash2, Check, UserPlus } from "lucide-react";
+import { GripVertical, ExternalLink, Pencil, Trash2, Check, UserPlus, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAgentStore } from "@/stores/agent-store";
 import { useBoardStore } from "@/stores/board-store";
+import { AgentConsole } from "@/components/agents/agent-console";
 import { ROLE_AVATARS, ROLE_COLORS } from "@/types/agent";
 import type { Task, TaskPriority } from "@/types/task";
 
@@ -71,6 +72,9 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
   // Delete state
   const [showDelete, setShowDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Console state
+  const [showConsole, setShowConsole] = useState(false);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -157,8 +161,18 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
             </span>
           )}
 
-          {/* Edit + Delete - visible on hover */}
+          {/* Edit + Delete + Console - visible on hover */}
           <div className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+            {assignedAgent && (
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); setShowConsole(true); }}
+                className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                title="View agent console"
+              >
+                <Terminal className="h-3 w-3" />
+              </button>
+            )}
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); openEdit(); }}
@@ -327,6 +341,18 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Agent Console Dialog */}
+      {assignedAgent && (
+        <Dialog open={showConsole} onOpenChange={setShowConsole}>
+          <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Agent Console — {assignedAgent.name}</DialogTitle>
+            </DialogHeader>
+            <AgentConsole agentId={assignedAgent.id} />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDelete} onOpenChange={setShowDelete}>

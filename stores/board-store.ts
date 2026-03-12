@@ -93,6 +93,9 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => ({
   },
 
   moveTask: async (id: string, column: KanbanColumn) => {
+    // Get task before optimistic update so we have projectId
+    const taskBefore = get().tasks.find((t) => t.id === id);
+
     // Optimistic update
     const prev = get().tasks;
     set((s) => ({
@@ -122,6 +125,17 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({}),
         }).catch((err) => console.error('Auto-execute failed:', err));
+      }
+
+      // Notify when moved to in_review
+      if (column === 'in_review') {
+        // TODO: emit notification via eventBus when client-side notification system is available
+        console.log(`[board-store] Task ${id} moved to in_review - notify reviewers`);
+      }
+
+      // Background refetch after 2s to sync any server-side state changes
+      if (taskBefore?.projectId) {
+        setTimeout(() => get().fetchTasks(taskBefore.projectId, true), 2000);
       }
     } catch (err) {
       set({ tasks: prev });
