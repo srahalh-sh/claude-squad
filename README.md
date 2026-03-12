@@ -2,6 +2,8 @@
 
 A multi-agent AI development dashboard built on top of the Claude CLI. Coordinate a team of specialized AI agents — Team Lead, Frontend Dev, Designer, QA Engineer — across a Kanban board with real-time execution, GitHub PR automation, and Jira integration.
 
+<img width="3010" height="1654" alt="image" src="https://github.com/user-attachments/assets/56a39b5e-a38a-4031-887f-e892e5af9afd" />
+
 ![Next.js](https://img.shields.io/badge/Next.js-15-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![SQLite](https://img.shields.io/badge/SQLite-local-green)
 
 ## What it does
