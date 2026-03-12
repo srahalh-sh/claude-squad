@@ -40,8 +40,10 @@ class EventBus {
   }
 }
 
-// Singleton event bus for SSE streaming
-export const eventBus = new EventBus();
+// Use globalThis to ensure a single instance across all Next.js route modules
+const g = globalThis as typeof globalThis & { __claudeSquadEventBus?: EventBus };
+if (!g.__claudeSquadEventBus) g.__claudeSquadEventBus = new EventBus();
+export const eventBus = g.__claudeSquadEventBus;
 
 // Event name helpers
 export const EVENTS = {

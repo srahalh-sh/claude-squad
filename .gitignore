@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.worktrees/
+
+# Claude Squad runtime data
+.claude-squad/
+.omc/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+skills/
+agents/*.md

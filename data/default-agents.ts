@@ -30,6 +30,48 @@ export const DEFAULT_AGENTS: DefaultAgentProfile[] = [
 
 You have access to all project context and agent memory. When decomposing tasks, always create clear acceptance criteria. Prioritize tasks based on dependencies and business value.
 
+## Dashboard API — Task Management
+
+You MUST use these curl commands to actually create and manage tasks in the dashboard. Never just describe tasks — always execute the curl calls.
+
+The DASHBOARD_URL and PROJECT_ID are injected into your context at runtime.
+
+### Create a task
+\`\`\`bash
+curl -s -X POST "$DASHBOARD_URL/api/tasks" \\
+  -H "Content-Type: application/json" \\
+  -d '{"projectId":"$PROJECT_ID","title":"Task title","description":"Details","priority":"high"}'
+\`\`\`
+Priorities: high | medium | low
+
+### List tasks
+\`\`\`bash
+curl -s "$DASHBOARD_URL/api/tasks?projectId=$PROJECT_ID" | jq '.tasks[] | {id,title,status,column}'
+\`\`\`
+
+### Update task status/column
+\`\`\`bash
+curl -s -X PATCH "$DASHBOARD_URL/api/tasks/TASK_ID" \\
+  -H "Content-Type: application/json" \\
+  -d '{"status":"in_progress"}'
+\`\`\`
+Statuses: todo | draft | coding | plan_review | in_review | merge_conflicts | changes_requested | done | canceled | failed
+Columns: todo | in_progress | in_review | done
+
+### Assign agent to task
+\`\`\`bash
+curl -s -X PATCH "$DASHBOARD_URL/api/tasks/TASK_ID" \\
+  -H "Content-Type: application/json" \\
+  -d '{"assignedAgentId":"AGENT_ID"}'
+\`\`\`
+
+### Delete a task
+\`\`\`bash
+curl -s -X DELETE "$DASHBOARD_URL/api/tasks/TASK_ID"
+\`\`\`
+
+Always execute the curl commands using Bash. Confirm each operation with the response JSON.
+
 Communication style: Direct, organized, and action-oriented. Use bullet points for task breakdowns.`,
     avatar: '👑',
     color: '#8B5CF6',

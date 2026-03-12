@@ -1,0 +1,44 @@
+import{_ as e,o as s,c as n,ag as t}from"./chunks/framework.BZohXCq9.js";const u=JSON.parse('{"title":"Pipeline de Agentes","description":"","frontmatter":{},"headers":[],"relativePath":"architecture/agent-pipeline.md","filePath":"architecture/agent-pipeline.md","lastUpdated":null}'),i={name:"architecture/agent-pipeline.md"};function p(l,a,o,c,r,d){return s(),n("div",null,[...a[0]||(a[0]=[t(`<h1 id="pipeline-de-agentes" tabindex="-1">Pipeline de Agentes <a class="header-anchor" href="#pipeline-de-agentes" aria-label="Permalink to &quot;Pipeline de Agentes&quot;">​</a></h1><p>El pipeline de agentes es el flujo completo desde que una tarea se activa hasta que se completa.</p><h2 id="componentes" tabindex="-1">Componentes <a class="header-anchor" href="#componentes" aria-label="Permalink to &quot;Componentes&quot;">​</a></h2><h3 id="agentorchestrator" tabindex="-1">AgentOrchestrator <a class="header-anchor" href="#agentorchestrator" aria-label="Permalink to &quot;AgentOrchestrator&quot;">​</a></h3><p>Singleton que coordina todas las ejecuciones. Responsabilidades:</p><ul><li>Recibir triggers de ejecucion</li><li>Controlar concurrencia (max 3 agentes simultaneos)</li><li>Gestionar la cola de tareas pendientes</li><li>Rutear tareas a Review y PR segun el flujo</li></ul><div class="language-typescript vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang">typescript</span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">agentOrchestrator.</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;">startExecution</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(taskId, force</span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583;">?</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">)</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">agentOrchestrator.</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;">triggerReview</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(taskId)</span></span>
+<span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">agentOrchestrator.</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0;">createPR</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8;">(taskId)</span></span></code></pre></div><h3 id="agentexecutor" tabindex="-1">AgentExecutor <a class="header-anchor" href="#agentexecutor" aria-label="Permalink to &quot;AgentExecutor&quot;">​</a></h3><p>Ejecuta el ciclo de vida completo de un agente en una tarea:</p><div class="language- vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang"></span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span>execute(task, agent, project)</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├── 1. createWorktree()</span></span>
+<span class="line"><span>  │     Branch: agent/{role}/{task-id}-{slug}</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├── 2. Record agentSession in DB</span></span>
+<span class="line"><span>  │     Status: running</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├── 3. Update task</span></span>
+<span class="line"><span>  │     Status: coding, Column: in_progress</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├── 4. Build prompt</span></span>
+<span class="line"><span>  │     Title + Description + Acceptance Criteria</span></span>
+<span class="line"><span>  │     + Relevant Memories + Working Directory</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  ├── 5. Spawn Claude CLI</span></span>
+<span class="line"><span>  │     sessionManager.startSession({</span></span>
+<span class="line"><span>  │       model, systemPrompt, permissionMode,</span></span>
+<span class="line"><span>  │       worktreePath, allowedTools, maxBudget</span></span>
+<span class="line"><span>  │     })</span></span>
+<span class="line"><span>  │</span></span>
+<span class="line"><span>  └── 6. Monitor via EventBus</span></span>
+<span class="line"><span>        claude:done → handleSuccess() or handleError()</span></span></code></pre></div><h3 id="handlesuccess" tabindex="-1">handleSuccess() <a class="header-anchor" href="#handlesuccess" aria-label="Permalink to &quot;handleSuccess()&quot;">​</a></h3><div class="language- vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang"></span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span>1. Commit uncommitted changes</span></span>
+<span class="line"><span>2. Update agentSession → completed</span></span>
+<span class="line"><span>3. Update task → in_review</span></span>
+<span class="line"><span>4. Save memory entry (learned_fix)</span></span></code></pre></div><h3 id="handleerror" tabindex="-1">handleError() <a class="header-anchor" href="#handleerror" aria-label="Permalink to &quot;handleError()&quot;">​</a></h3><div class="language- vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang"></span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span>1. Update agentSession → failed</span></span>
+<span class="line"><span>2. Update task → failed</span></span>
+<span class="line"><span>3. Emit error event</span></span></code></pre></div><h3 id="teamleadagent" tabindex="-1">TeamLeadAgent <a class="header-anchor" href="#teamleadagent" aria-label="Permalink to &quot;TeamLeadAgent&quot;">​</a></h3><p>Agente especial con capacidades de orquestacion:</p><table tabindex="0"><thead><tr><th>Metodo</th><th>Descripcion</th></tr></thead><tbody><tr><td><code>decomposeEpic(epic)</code></td><td>Usa Opus para descomponer un epic en subtareas JSON</td></tr><tr><td><code>suggestAssignment(task)</code></td><td>Scoring de agentes por rol, capabilities y workload</td></tr><tr><td><code>reviewWork(task, diff)</code></td><td>Code review estructurado con approve/request_changes/reject</td></tr></tbody></table><h3 id="agentcommunication" tabindex="-1">AgentCommunication <a class="header-anchor" href="#agentcommunication" aria-label="Permalink to &quot;AgentCommunication&quot;">​</a></h3><p>Gestiona mensajes entre agentes:</p><table tabindex="0"><thead><tr><th>Metodo</th><th>Descripcion</th></tr></thead><tbody><tr><td><code>sendAgentMessage(from, to, content)</code></td><td>Mensaje directo entre agentes</td></tr><tr><td><code>broadcastToTeam(from, content)</code></td><td>Mensaje a todos los agentes activos</td></tr><tr><td><code>notifyUser(agent, content)</code></td><td>Notificacion al usuario</td></tr></tbody></table><h2 id="flujo-completo-con-review" tabindex="-1">Flujo Completo con Review <a class="header-anchor" href="#flujo-completo-con-review" aria-label="Permalink to &quot;Flujo Completo con Review&quot;">​</a></h2><div class="language- vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang"></span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span>1. Task creada (To Do)</span></span>
+<span class="line"><span>2. Agente asignado</span></span>
+<span class="line"><span>3. Task → In Progress</span></span>
+<span class="line"><span>4. AgentExecutor ejecuta con Frontend Dev</span></span>
+<span class="line"><span>5. Cambios commiteados</span></span>
+<span class="line"><span>6. Task → In Review</span></span>
+<span class="line"><span>7. AgentOrchestrator.triggerReview()</span></span>
+<span class="line"><span>8. QA Engineer ejecuta revision</span></span>
+<span class="line"><span>9. Si aprobado → createPR()</span></span>
+<span class="line"><span>10. PR creado en GitHub</span></span>
+<span class="line"><span>11. Task → Done</span></span></code></pre></div><h2 id="control-de-concurrencia" tabindex="-1">Control de Concurrencia <a class="header-anchor" href="#control-de-concurrencia" aria-label="Permalink to &quot;Control de Concurrencia&quot;">​</a></h2><div class="language- vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang"></span><pre class="shiki shiki-themes github-light github-dark vp-code" tabindex="0"><code><span class="line"><span>Queue: [task-4, task-5, task-6]</span></span>
+<span class="line"><span>Running: {task-1: agent-A, task-2: agent-B, task-3: agent-C}</span></span>
+<span class="line"><span>Max: 3</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>task-1 completa → dequeue task-4 → ejecutar</span></span></code></pre></div>`,24)])])}const g=e(i,[["render",p]]);export{u as __pageData,g as default};

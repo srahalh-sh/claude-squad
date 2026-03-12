@@ -17,6 +17,9 @@ let _db: ReturnType<typeof createDb> | null = null;
 
 function createDb() {
   ensureDbDir();
+  // Auto-run migrations so tables always exist (IF NOT EXISTS = idempotent)
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('./migrate').runMigrations();
   const sqlite = new Database(DB_PATH);
 
   // Enable WAL mode for better concurrent access
