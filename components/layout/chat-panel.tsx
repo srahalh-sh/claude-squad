@@ -19,21 +19,33 @@ import { useAgentStore } from "@/stores/agent-store";
 import { useChatStore } from "@/stores/chat-store";
 import { useChatRooms, useCreateRoom } from "@/hooks/use-chat";
 import { ChatRoomView } from "@/components/chat/chat-room-view";
+import { SplitChatConsole } from "@/components/chat/split-chat-console";
 import { ROLE_AVATARS, ROLE_COLORS } from "@/types/agent";
 import type { Agent } from "@/types/agent";
 import type { ChatRoom } from "@/types/chat";
+
+function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-medium min-w-[18px] h-[18px] px-1 flex-shrink-0">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
 
 function AgentListItem({
   agent,
   isActive,
   onClick,
+  status,
+  unreadCount,
 }: {
   agent: Agent;
   isActive: boolean;
   onClick: () => void;
+  status: string;
+  unreadCount: number;
 }) {
-  const status = useAgentStore.getState().getAgentStatus(agent.id);
-
   return (
     <button
       className={cn(
@@ -70,6 +82,7 @@ function AgentListItem({
           {agent.description ?? agent.role}
         </p>
       </div>
+      <UnreadBadge count={unreadCount} />
     </button>
   );
 }
@@ -79,11 +92,13 @@ function GroupRoomItem({
   isActive,
   onClick,
   onDelete,
+  unreadCount,
 }: {
   room: ChatRoom;
   isActive: boolean;
   onClick: () => void;
   onDelete: () => void;
+  unreadCount: number;
 }) {
   return (
     <div
@@ -102,6 +117,7 @@ function GroupRoomItem({
             {room.participantIds.length} participants
           </p>
         </div>
+        <UnreadBadge count={unreadCount} />
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); onDelete(); }}
@@ -126,6 +142,8 @@ export function ChatPanel() {
   const rooms = useChatStore((s) => s.rooms);
   const deleteRoom = useChatStore((s) => s.deleteRoom);
   const clearMessages = useChatStore((s) => s.clearMessages);
+  const unreadByRoom = useChatStore((s) => s.unreadByRoom);
+  const runtimeStates = useAgentStore((s) => s.runtimeStates);
 
   useChatRooms();
   const createRoomMutation = useCreateRoom();
@@ -218,7 +236,7 @@ export function ChatPanel() {
               </button>
             </div>
             <div className="flex-1 overflow-hidden">
-              <ChatRoomView room={activeRoom} agents={agents} />
+              <SplitChatConsole room={activeRoom} agents={agents} />
             </div>
           </div>
         ) : (
@@ -251,14 +269,23 @@ export function ChatPanel() {
                       <p className="text-xs">Go to Agents to set them up</p>
                     </div>
                   ) : (
-                    agents.map((agent) => (
-                      <AgentListItem
-                        key={agent.id}
-                        agent={agent}
-                        isActive={false}
-                        onClick={() => openAgentRoom(agent)}
-                      />
-                    ))
+                    agents.map((agent) => {
+                      const agentRoom = individualRooms.find(
+                        (r) => r.participantIds.includes(agent.id)
+                      );
+                      const agentUnread = agentRoom ? (unreadByRoom.get(agentRoom.id) ?? 0) : 0;
+                      const agentStatus = runtimeStates.get(agent.id)?.status ?? 'idle';
+                      return (
+                        <AgentListItem
+                          key={agent.id}
+                          agent={agent}
+                          isActive={false}
+                          onClick={() => openAgentRoom(agent)}
+                          status={agentStatus}
+                          unreadCount={agentUnread}
+                        />
+                      );
+                    })
                   )}
                 </div>
               </ScrollArea>
@@ -292,6 +319,7 @@ export function ChatPanel() {
                           isActive={activeRoomId === room.id}
                           onClick={() => setActiveRoom(room.id)}
                           onDelete={() => deleteRoom(room.id)}
+                          unreadCount={unreadByRoom.get(room.id) ?? 0}
                         />
                       ))
                     )}

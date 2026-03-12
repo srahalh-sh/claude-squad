@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Send } from "lucide-react";
 
 interface AgentConsoleProps {
   agentId: string;
@@ -19,6 +21,8 @@ export function AgentConsole({ agentId }: AgentConsoleProps) {
   const [lines, setLines] = useState<string[]>([]);
   const [isLive, setIsLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [command, setCommand] = useState("");
+  const [sendStatus, setSendStatus] = useState<"idle" | "sending" | "sent">("idle");
   const bottomRef = useRef<HTMLDivElement>(null);
   const esRef = useRef<EventSource | null>(null);
 
@@ -84,6 +88,28 @@ export function AgentConsole({ agentId }: AgentConsoleProps) {
 
   const handleClear = () => setLines([]);
 
+  const handleSendCommand = async () => {
+    const cmd = command.trim();
+    if (!cmd || sendStatus === "sending") return;
+    setSendStatus("sending");
+    try {
+      await fetch(`/api/agents/${agentId}/message`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: cmd }),
+      });
+      setCommand("");
+      setSendStatus("sent");
+      setTimeout(() => setSendStatus("idle"), 1500);
+    } catch {
+      setSendStatus("idle");
+    }
+  };
+
+  const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") handleSendCommand();
+  };
+
   return (
     <div className="flex flex-col gap-2">
       {/* Toolbar */}
@@ -126,6 +152,31 @@ export function AgentConsole({ agentId }: AgentConsoleProps) {
           </pre>
         )}
         <div ref={bottomRef} />
+      </div>
+
+      {/* Command input */}
+      <div className="flex items-center gap-1.5 rounded-md bg-zinc-900 border border-zinc-700 px-2 py-1">
+        <Input
+          value={command}
+          onChange={(e) => setCommand(e.target.value)}
+          onKeyDown={handleCommandKeyDown}
+          placeholder="Send command..."
+          className="h-6 border-0 bg-transparent p-0 text-xs text-zinc-200 placeholder:text-zinc-600 focus-visible:ring-0 focus-visible:ring-offset-0"
+        />
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 w-6 p-0 text-zinc-400 hover:text-zinc-200"
+          onClick={handleSendCommand}
+          disabled={!command.trim() || sendStatus === "sending"}
+          title="Send command"
+        >
+          {sendStatus === "sent" ? (
+            <span className="text-[10px] text-green-400">Sent</span>
+          ) : (
+            <Send className="h-3 w-3" />
+          )}
+        </Button>
       </div>
     </div>
   );

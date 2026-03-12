@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { ArrowDown, Loader2, Users } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -19,12 +19,13 @@ import { ROLE_AVATARS, ROLE_COLORS } from "@/types/agent";
 interface ChatRoomViewProps {
   room: ChatRoom;
   agents: Agent[];
+  headerActions?: React.ReactNode;
 }
 
 const PAGE_SIZE = 50;
 const EMPTY_MESSAGES: ChatMessage[] = [];
 
-export function ChatRoomView({ room, agents }: ChatRoomViewProps) {
+export function ChatRoomView({ room, agents, headerActions }: ChatRoomViewProps) {
   const agentsById = new Map(agents.map((a) => [a.id, a]));
   // Use a stable fallback to avoid new array reference on every render (infinite loop)
   const messagesFromStore = useChatStore((s) => s.messagesByRoom.get(room.id) ?? EMPTY_MESSAGES);
@@ -202,6 +203,7 @@ export function ChatRoomView({ room, agents }: ChatRoomViewProps) {
               : `${participants.length} participants`}
           </p>
         </div>
+        {headerActions}
       </div>
 
       {/* Messages area */}
