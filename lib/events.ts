@@ -49,6 +49,8 @@ export const eventBus = g.__claudeSquadEventBus;
 export const EVENTS = {
   claudeStream: (sessionId: string) => `claude:stream:${sessionId}`,
   claudeDone: (sessionId: string) => `claude:done:${sessionId}`,
+  /** User message sent to the agent console (keyed by the same streamKey). */
+  userMessage: (streamKey: string) => `user:message:${streamKey}`,
   taskUpdate: (taskId: string) => `task:update:${taskId}`,
   chatMessage: (roomId: string) => `chat:message:${roomId}`,
   agentStatus: (agentId: string) => `agent:status:${agentId}`,

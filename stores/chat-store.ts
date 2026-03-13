@@ -7,12 +7,13 @@ interface ChatStoreState {
   rooms: ChatRoom[];
   activeRoomId: string | null;
   messagesByRoom: Map<string, ChatMessage[]>;
-  sseCleanup: Map<string, () => void>;
+  unreadByRoom: Map<string, number>;
 
   setRooms: (rooms: ChatRoom[]) => void;
   addRoom: (room: ChatRoom) => void;
   removeRoom: (roomId: string) => void;
   setActiveRoom: (roomId: string | null) => void;
+  clearUnread: (roomId: string) => void;
   setMessages: (roomId: string, messages: ChatMessage[]) => void;
   appendMessage: (roomId: string, message: ChatMessage) => void;
   prependMessages: (roomId: string, messages: ChatMessage[]) => void;
@@ -24,7 +25,9 @@ interface ChatStoreState {
   fetchMessages: (roomId: string, offset?: number) => Promise<ChatMessage[]>;
   clearMessages: (roomId: string) => Promise<void>;
   sendMessage: (input: SendMessageInput & { senderId?: string; senderType?: string }) => Promise<ChatMessage>;
+  /** Mark a room as actively viewed (no SSE — global SSE in useNotifications handles delivery). */
   subscribeToRoom: (roomId: string) => void;
+  /** Unmark a room as actively viewed. */
   unsubscribeFromRoom: (roomId: string) => void;
 }
 
@@ -32,7 +35,7 @@ export const useChatStore = create<ChatStoreState>()((set, get) => ({
   rooms: [],
   activeRoomId: null,
   messagesByRoom: new Map(),
-  sseCleanup: new Map(),
+  unreadByRoom: new Map(),
 
   setRooms: (rooms) => set({ rooms }),
   addRoom: (room) => set((s) => ({ rooms: [...s.rooms.filter((r) => r.id !== room.id), room] })),
@@ -53,11 +56,25 @@ export const useChatStore = create<ChatStoreState>()((set, get) => ({
       return { messagesByRoom: map };
     }),
   setActiveRoom: (roomId) => {
-    set({ activeRoomId: roomId });
+    set((s) => {
+      const unreadByRoom = new Map(s.unreadByRoom);
+      if (roomId) unreadByRoom.set(roomId, 0);
+      return { activeRoomId: roomId, unreadByRoom };
+    });
     if (roomId) {
-      get().subscribeToRoom(roomId);
+      // Prefetch messages immediately so ChatRoomView has data when it mounts
+      const existing = get().messagesByRoom.get(roomId);
+      if (!existing || existing.length === 0) {
+        get().fetchMessages(roomId).catch(() => {});
+      }
     }
   },
+  clearUnread: (roomId) =>
+    set((s) => {
+      const unreadByRoom = new Map(s.unreadByRoom);
+      unreadByRoom.set(roomId, 0);
+      return { unreadByRoom };
+    }),
   setMessages: (roomId, messages) =>
     set((s) => {
       const map = new Map(s.messagesByRoom);
@@ -71,7 +88,13 @@ export const useChatStore = create<ChatStoreState>()((set, get) => ({
       // Avoid duplicates
       if (existing.some((m) => m.id === message.id)) return {};
       map.set(roomId, [...existing, message]);
-      return { messagesByRoom: map };
+      // Increment unread if message is not from user and room is not active
+      let unreadByRoom = s.unreadByRoom;
+      if (message.senderType !== 'user' && roomId !== s.activeRoomId) {
+        unreadByRoom = new Map(s.unreadByRoom);
+        unreadByRoom.set(roomId, (unreadByRoom.get(roomId) ?? 0) + 1);
+      }
+      return { messagesByRoom: map, unreadByRoom };
     }),
   prependMessages: (roomId, messages) =>
     set((s) => {
@@ -141,49 +164,13 @@ export const useChatStore = create<ChatStoreState>()((set, get) => ({
   },
 
   subscribeToRoom: (roomId) => {
-    const { sseCleanup } = get();
-    // Already subscribed
-    if (sseCleanup.has(roomId)) return;
-
-    const es = new EventSource(`/api/chat/stream?roomId=${roomId}`);
-
-    es.onmessage = (event) => {
-      try {
-        const message: ChatMessage = JSON.parse(event.data);
-        get().appendMessage(roomId, message);
-      } catch {
-        // ignore parse errors
-      }
-    };
-
-    es.onerror = () => {
-      es.close();
-      set((s) => {
-        const map = new Map(s.sseCleanup);
-        map.delete(roomId);
-        return { sseCleanup: map };
-      });
-    };
-
-    const cleanup = () => es.close();
-
-    set((s) => {
-      const map = new Map(s.sseCleanup);
-      map.set(roomId, cleanup);
-      return { sseCleanup: map };
-    });
+    // No SSE here — the global SSE in useNotifications delivers all messages.
+    // Just mark the room as active so appendMessage skips unread counting.
+    set({ activeRoomId: roomId });
   },
 
-  unsubscribeFromRoom: (roomId) => {
-    const { sseCleanup } = get();
-    const cleanup = sseCleanup.get(roomId);
-    if (cleanup) {
-      cleanup();
-      set((s) => {
-        const map = new Map(s.sseCleanup);
-        map.delete(roomId);
-        return { sseCleanup: map };
-      });
-    }
+  unsubscribeFromRoom: (_roomId) => {
+    // No SSE to tear down. Clear active room so unread counts resume.
+    set({ activeRoomId: null });
   },
 }));

@@ -185,7 +185,7 @@ export default function AgentsPage() {
         open={dialog.type === "create"}
         onOpenChange={(open) => !open && setDialog({ type: "closed" })}
       >
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>New Agent</DialogTitle>
           </DialogHeader>
@@ -203,7 +203,7 @@ export default function AgentsPage() {
         open={dialog.type === "edit"}
         onOpenChange={(open) => !open && setDialog({ type: "closed" })}
       >
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {dialog.type === "edit" ? dialog.agent.name : ""}

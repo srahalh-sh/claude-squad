@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/utils";
@@ -14,62 +14,63 @@ interface MessageBubbleProps {
   showAvatar?: boolean;
 }
 
-function renderContent(content: string, messageType: ChatMessage["messageType"]): React.ReactNode {
-  if (messageType === "code") {
-    return (
-      <pre className="overflow-x-auto rounded bg-muted/60 p-2 text-xs font-mono">
-        <code>{content}</code>
-      </pre>
-    );
-  }
+export const MessageBubble = React.memo(function MessageBubble({ message, agentsById, showAvatar = true }: MessageBubbleProps) {
+  const [showTime, setShowTime] = useState(false);
 
-  // Render multi-line content: split on newlines first, then inline markdown per line
-  const lines = content.split("\n");
-  return (
-    <span>
-      {lines.map((line, lineIdx) => {
-        const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\(([^)]+)\))/g);
-        const nodes: React.ReactNode[] = [];
-        let i = 0;
-        for (const part of parts) {
-          if (part == null) { i++; continue; }
-          if (part.startsWith("**") && part.endsWith("**")) {
-            nodes.push(<strong key={i}>{part.slice(2, -2)}</strong>);
-          } else if (part.startsWith("`") && part.endsWith("`")) {
-            nodes.push(
-              <code key={i} className="rounded bg-muted px-1 py-0.5 text-xs font-mono">
-                {part.slice(1, -1)}
-              </code>
-            );
-          } else if (part.startsWith("[")) {
-            const match = part.match(/\[([^\]]+)\]\(([^)]+)\)/);
-            if (match) {
+  const renderedContent = useMemo((): React.ReactNode => {
+    const { content, messageType } = message;
+    if (messageType === "code") {
+      return (
+        <pre className="overflow-x-auto rounded bg-muted/60 p-2 text-xs font-mono">
+          <code>{content}</code>
+        </pre>
+      );
+    }
+
+    // Render multi-line content: split on newlines first, then inline markdown per line
+    const lines = content.split("\n");
+    return (
+      <span>
+        {lines.map((line, lineIdx) => {
+          const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\(([^)]+)\))/g);
+          const nodes: React.ReactNode[] = [];
+          let i = 0;
+          for (const part of parts) {
+            if (part == null) { i++; continue; }
+            if (part.startsWith("**") && part.endsWith("**")) {
+              nodes.push(<strong key={i}>{part.slice(2, -2)}</strong>);
+            } else if (part.startsWith("`") && part.endsWith("`")) {
               nodes.push(
-                <a key={i} href={match[2]} className="underline" target="_blank" rel="noreferrer">
-                  {match[1]}
-                </a>
+                <code key={i} className="rounded bg-muted px-1 py-0.5 text-xs font-mono">
+                  {part.slice(1, -1)}
+                </code>
               );
-            } else {
+            } else if (part.startsWith("[")) {
+              const match = part.match(/\[([^\]]+)\]\(([^)]+)\)/);
+              if (match) {
+                nodes.push(
+                  <a key={i} href={match[2]} className="underline" target="_blank" rel="noreferrer">
+                    {match[1]}
+                  </a>
+                );
+              } else {
+                nodes.push(part);
+              }
+            } else if (part) {
               nodes.push(part);
             }
-          } else if (part) {
-            nodes.push(part);
+            i++;
           }
-          i++;
-        }
-        return (
-          <span key={lineIdx}>
-            {nodes}
-            {lineIdx < lines.length - 1 && <br />}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-export function MessageBubble({ message, agentsById, showAvatar = true }: MessageBubbleProps) {
-  const [showTime, setShowTime] = useState(false);
+          return (
+            <span key={lineIdx}>
+              {nodes}
+              {lineIdx < lines.length - 1 && <br />}
+            </span>
+          );
+        })}
+      </span>
+    );
+  }, [message.content, message.messageType]);
 
   const isUser = message.senderType === "user";
   const isSystem = message.senderType === "system" || message.messageType === "system";
@@ -147,7 +148,7 @@ export function MessageBubble({ message, agentsById, showAvatar = true }: Messag
               </pre>
             </div>
           ) : (
-            renderContent(message.content, message.messageType)
+            renderedContent
           )}
         </div>
 
@@ -163,4 +164,4 @@ export function MessageBubble({ message, agentsById, showAvatar = true }: Messag
       </div>
     </div>
   );
-}
+});

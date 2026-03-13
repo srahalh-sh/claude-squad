@@ -98,11 +98,10 @@ class AgentOrchestrator {
     const db = getDb();
 
     // Find QA agent
-    const qaAgent = db
+    const [qaAgent] = await db
       .select()
       .from(schema.agents)
-      .where(eq(schema.agents.role, 'qa'))
-      .get();
+      .where(eq(schema.agents.role, 'qa'));
 
     if (!qaAgent) {
       console.warn(`[Orchestrator] No QA agent found for task ${taskId} review`);
@@ -250,21 +249,19 @@ class AgentOrchestrator {
   ): Promise<{ task: Task; agent: Agent | null; project: ProjectInfo }> {
     const db = getDb();
 
-    const taskRow = db
+    const [taskRow] = await db
       .select()
       .from(schema.tasks)
-      .where(eq(schema.tasks.id, taskId))
-      .get();
+      .where(eq(schema.tasks.id, taskId));
 
     if (!taskRow) throw new Error(`Task ${taskId} not found`);
 
     const task = rowToTask(taskRow);
 
-    const projectRow = db
+    const [projectRow] = await db
       .select()
       .from(schema.projects)
-      .where(eq(schema.projects.id, taskRow.projectId))
-      .get();
+      .where(eq(schema.projects.id, taskRow.projectId));
 
     if (!projectRow) throw new Error(`Project ${taskRow.projectId} not found`);
 
@@ -278,11 +275,10 @@ class AgentOrchestrator {
 
     let agent: Agent | null = null;
     if (taskRow.assignedAgentId) {
-      const agentRow = db
+      const [agentRow] = await db
         .select()
         .from(schema.agents)
-        .where(eq(schema.agents.id, taskRow.assignedAgentId))
-        .get();
+        .where(eq(schema.agents.id, taskRow.assignedAgentId));
 
       if (agentRow) {
         agent = rowToAgent(agentRow);

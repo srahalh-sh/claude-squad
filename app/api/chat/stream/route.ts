@@ -6,16 +6,24 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const roomId = searchParams.get('roomId');
+  const roomIdParam = searchParams.get('roomId');
+  const roomIdsParam = searchParams.get('roomIds');
 
-  if (!roomId) {
-    return new Response(JSON.stringify({ error: 'roomId query param required' }), {
+  // Support single roomId or comma-separated roomIds
+  const roomIds = roomIdsParam
+    ? roomIdsParam.split(',').filter(Boolean)
+    : roomIdParam
+    ? [roomIdParam]
+    : [];
+
+  if (roomIds.length === 0) {
+    return new Response(JSON.stringify({ error: 'roomId or roomIds query param required' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
     });
   }
 
-  let removeListener: (() => void) | undefined;
+  const cleanups: (() => void)[] = [];
 
   const stream = new ReadableStream({
     start(controller) {
@@ -39,27 +47,22 @@ export async function GET(request: NextRequest) {
           clearInterval(heartbeat);
         }
       }, 15000);
+      cleanups.push(() => clearInterval(heartbeat));
 
-      removeListener = eventBus.on(
-        EVENTS.chatMessage(roomId),
-        (data) => send(data as ChatMessage)
-      );
-
-      // Clean up heartbeat when stream is cancelled
-      const origCancel = removeListener;
-      removeListener = () => {
-        origCancel();
-        clearInterval(heartbeat);
-      };
+      // Subscribe to all requested rooms
+      for (const roomId of roomIds) {
+        const remove = eventBus.on(EVENTS.chatMessage(roomId), (data) => send(data as ChatMessage));
+        cleanups.push(remove);
+      }
     },
 
     cancel() {
-      removeListener?.();
+      cleanups.forEach((fn) => fn());
     },
   });
 
   request.signal.addEventListener('abort', () => {
-    removeListener?.();
+    cleanups.forEach((fn) => fn());
   });
 
   return new Response(stream, {

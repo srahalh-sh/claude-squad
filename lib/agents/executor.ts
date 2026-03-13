@@ -67,7 +67,7 @@ export class AgentExecutor {
     }
 
     // 2. Record agent session in DB
-    db.insert(schema.agentSessions)
+    await db.insert(schema.agentSessions)
       .values({
         id: agentSessionId,
         agentId: agent.id,
@@ -76,8 +76,7 @@ export class AgentExecutor {
         status: 'running',
         worktreePath,
         startedAt: now(),
-      })
-      .run();
+      });
 
     // 3. Update task with session/worktree info
     await db
@@ -233,10 +232,9 @@ export class AgentExecutor {
       }
 
       // Update agent session
-      db.update(schema.agentSessions)
+      await db.update(schema.agentSessions)
         .set({ status: 'completed', endedAt: now() })
-        .where(eq(schema.agentSessions.id, agentSessionId))
-        .run();
+        .where(eq(schema.agentSessions.id, agentSessionId));
 
       // Update task status
       await db
@@ -268,10 +266,9 @@ export class AgentExecutor {
     const db = getDb();
 
     try {
-      db.update(schema.agentSessions)
+      await db.update(schema.agentSessions)
         .set({ status: 'failed', endedAt: now(), errorMessage })
-        .where(eq(schema.agentSessions.id, agentSessionId))
-        .run();
+        .where(eq(schema.agentSessions.id, agentSessionId));
 
       await db
         .update(schema.tasks)

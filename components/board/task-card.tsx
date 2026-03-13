@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ExternalLink, Pencil, Trash2, Check, UserPlus } from "lucide-react";
+import { GripVertical, ExternalLink, Pencil, Trash2, Check, UserPlus, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAgentStore } from "@/stores/agent-store";
 import { useBoardStore } from "@/stores/board-store";
+import { AgentConsole } from "@/components/agents/agent-console";
 import { ROLE_AVATARS, ROLE_COLORS } from "@/types/agent";
 import type { Task, TaskPriority } from "@/types/task";
 
@@ -72,6 +73,9 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
   const [showDelete, setShowDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Console state
+  const [showConsole, setShowConsole] = useState(false);
+
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -91,7 +95,7 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
     try {
       await updateTask(task.id, {
         title: editTitle.trim(),
-        description: editDescription.trim() || undefined,
+        description: editDescription.replace(/<[^>]*>/g, "").trim() ? editDescription : undefined,
         priority: editPriority,
         labels: editLabels
           .split(",")
@@ -150,15 +154,28 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
           >
             {task.priority}
           </Badge>
+          <span className="text-[10px] font-mono text-muted-foreground/60" title={`Internal ID: ${task.id}`}>
+            #{task.id.slice(0, 8)}
+          </span>
           {task.jiraKey && (
             <span className="flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground">
-              {task.jiraKey}
+              · {task.jiraKey}
               <ExternalLink className="h-2.5 w-2.5" />
             </span>
           )}
 
-          {/* Edit + Delete - visible on hover */}
+          {/* Edit + Delete + Console - visible on hover */}
           <div className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+            {assignedAgent && (
+              <button
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); setShowConsole(true); }}
+                className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                title="View agent console"
+              >
+                <Terminal className="h-3 w-3" />
+              </button>
+            )}
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); openEdit(); }}
@@ -270,7 +287,7 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
 
       {/* Edit Dialog */}
       <Dialog open={showEdit} onOpenChange={setShowEdit}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit Task</DialogTitle>
           </DialogHeader>
@@ -286,12 +303,11 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium">Description</label>
-              <Textarea
+              <RichTextEditor
                 value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
+                onChange={setEditDescription}
                 placeholder="Task description (optional)"
-                rows={3}
-                className="resize-none"
+                minHeight="180px"
               />
             </div>
             <div>
@@ -327,6 +343,18 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Agent Console Dialog */}
+      {assignedAgent && (
+        <Dialog open={showConsole} onOpenChange={setShowConsole}>
+          <DialogContent className="sm:max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>Agent Console — {assignedAgent.name}</DialogTitle>
+            </DialogHeader>
+            <AgentConsole agentId={assignedAgent.id} />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDelete} onOpenChange={setShowDelete}>

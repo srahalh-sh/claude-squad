@@ -2,21 +2,25 @@ import { NextResponse } from "next/server";
 import { JiraClient } from "@/lib/jira/client";
 import { getDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { decrypt } from "@/lib/encryption";
 
-function getJiraClient(): JiraClient | null {
+async function getJiraClient(): Promise<JiraClient | null> {
   const db = getDb();
-  const baseUrl = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl")).get();
-  const email = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email")).get();
-  const apiToken = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken")).get();
+  const rows = await db.select().from(schema.settings).where(
+    inArray(schema.settings.key, ["jira.baseUrl", "jira.email", "jira.apiToken"])
+  );
+  const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const baseUrl = map["jira.baseUrl"];
+  const email = map["jira.email"];
+  const apiToken = map["jira.apiToken"];
 
   if (!baseUrl || !email || !apiToken) return null;
 
   return new JiraClient({
-    baseUrl: baseUrl.value,
-    email: email.value,
-    apiToken: decrypt(apiToken.value),
+    baseUrl,
+    email,
+    apiToken: decrypt(apiToken),
   });
 }
 
@@ -26,7 +30,7 @@ export async function GET(req: Request) {
     const epicKey = searchParams.get("epicKey");
     const projectKey = searchParams.get("projectKey");
 
-    const client = getJiraClient();
+    const client = await getJiraClient();
     if (!client) {
       return NextResponse.json({ error: "Jira not configured" }, { status: 400 });
     }

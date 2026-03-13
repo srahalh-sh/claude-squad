@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     }
 
     const db = getDb();
-    const project = db.select().from(schema.projects).where(eq(schema.projects.id, projectId)).get();
+    const [project] = await db.select().from(schema.projects).where(eq(schema.projects.id, projectId));
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
@@ -23,11 +23,10 @@ export async function GET(req: Request) {
     const worktrees = await worktreeManager.listWorktrees(project.path);
 
     // Merge with DB records for status
-    const dbWorktrees = db
+    const dbWorktrees = await db
       .select()
       .from(schema.worktrees)
-      .where(eq(schema.worktrees.projectId, projectId))
-      .all();
+      .where(eq(schema.worktrees.projectId, projectId));
 
     const merged = worktrees.map((wt) => {
       const dbRecord = dbWorktrees.find((dw) => dw.path === wt.path);
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
     const { projectId, taskId, agentId, agentRole, taskSlug } = await req.json();
 
     const db = getDb();
-    const project = db.select().from(schema.projects).where(eq(schema.projects.id, projectId)).get();
+    const [project] = await db.select().from(schema.projects).where(eq(schema.projects.id, projectId));
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
@@ -60,7 +59,7 @@ export async function POST(req: Request) {
     const id = generateId();
     const timestamp = now();
 
-    db.insert(schema.worktrees)
+    await db.insert(schema.worktrees)
       .values({
         id,
         projectId,
@@ -70,15 +69,13 @@ export async function POST(req: Request) {
         branch,
         status: "active",
         createdAt: timestamp,
-      })
-      .run();
+      });
 
     // Update task with worktree info
     if (taskId) {
-      db.update(schema.tasks)
+      await db.update(schema.tasks)
         .set({ worktreePath: path, worktreeBranch: branch, updatedAt: timestamp })
-        .where(eq(schema.tasks.id, taskId))
-        .run();
+        .where(eq(schema.tasks.id, taskId));
     }
 
     return NextResponse.json({ id, path, branch });

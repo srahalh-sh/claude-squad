@@ -6,6 +6,8 @@ import { now } from '@/lib/utils';
 import type { UpdateTaskInput } from '@/types/task';
 import { STATUS_TO_COLUMN } from '@/types/task';
 import { rowToTask } from '@/lib/db/mappers';
+import { eventBus, EVENTS } from '@/lib/events';
+import { agentOrchestrator } from '@/lib/agents/orchestrator';
 
 export async function GET(
   _request: NextRequest,
@@ -78,7 +80,20 @@ export async function PATCH(
     await db.update(schema.tasks).set(updates).where(eq(schema.tasks.id, id));
 
     const [updated] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, id));
-    return NextResponse.json({ task: rowToTask(updated) });
+    const task = rowToTask(updated);
+
+    // Emit per-task event and global board event
+    eventBus.emit(EVENTS.taskUpdate(id), { taskId: id, column: task.column, status: task.status });
+    eventBus.emit('global:task_update', { taskId: id, column: task.column, status: task.status });
+
+    // Trigger orchestrator pipeline if column changed - fire and forget
+    if (body.column !== undefined || body.status !== undefined) {
+      agentOrchestrator.onTaskMoved(id, task.column).catch(err =>
+        console.error('Orchestrator onTaskMoved failed:', err)
+      );
+    }
+
+    return NextResponse.json({ task });
   } catch (error) {
     console.error('[API PATCH /tasks/[id]] Error:', error);
     return NextResponse.json({ error: String(error) }, { status: 500 });

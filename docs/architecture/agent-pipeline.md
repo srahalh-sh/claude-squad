@@ -102,6 +102,32 @@ Gestiona mensajes entre agentes:
 11. Task → Done
 ```
 
+## Triggers del Kanban
+
+El Kanban ahora esta completamente automatizado. Cuando arrastras una tarea entre columnas:
+
+- **To Do → In Progress**: `agentOrchestrator.onTaskMoved()` inicia la ejecucion del agente asignado
+- **In Progress → In Review**: Auto-QA ejecuta revision
+- **In Review → Done**: Auto-PR crea el PR en GitHub
+
+Estos triggers son **fire-and-forget** (no bloquean la respuesta API).
+
+## Timeout de Procesos
+
+Cada sesion de Claude CLI tiene un `maxDurationMs` (default 10 min). Cuando se alcanza:
+
+1. SIGTERM al proceso
+2. Si no termina en 5 segundos: SIGKILL
+3. Status → failed
+
+## Cola de Mensajes de Consola
+
+Cuando un usuario envia un mensaje al agente via consola, se usa un lock por agente para prevenir procesos concurrentes:
+
+- Si agente ya esta procesando: retorna 409 (Conflict)
+- Lock se libera automaticamente cuando el proceso cierra
+- Esto previene race conditions y garantiza una ejecucion limpia
+
 ## Control de Concurrencia
 
 ```

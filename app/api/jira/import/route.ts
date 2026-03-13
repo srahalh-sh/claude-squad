@@ -2,23 +2,27 @@ import { NextResponse } from "next/server";
 import { JiraClient } from "@/lib/jira/client";
 import { getDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { decrypt } from "@/lib/encryption";
 import { generateId, now } from "@/lib/utils";
 import type { TaskPriority, KanbanColumn } from "@/types/task";
 
-function getJiraClient(): JiraClient | null {
+async function getJiraClient(): Promise<JiraClient | null> {
   const db = getDb();
-  const baseUrl = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl")).get();
-  const email = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email")).get();
-  const apiToken = db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken")).get();
+  const rows = await db.select().from(schema.settings).where(
+    inArray(schema.settings.key, ["jira.baseUrl", "jira.email", "jira.apiToken"])
+  );
+  const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const baseUrl = map["jira.baseUrl"];
+  const email = map["jira.email"];
+  const apiToken = map["jira.apiToken"];
 
   if (!baseUrl || !email || !apiToken) return null;
 
   return new JiraClient({
-    baseUrl: baseUrl.value,
-    email: email.value,
-    apiToken: decrypt(apiToken.value),
+    baseUrl,
+    email,
+    apiToken: decrypt(apiToken),
   });
 }
 
@@ -52,7 +56,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "projectId is required" }, { status: 400 });
     }
 
-    const client = getJiraClient();
+    const client = await getJiraClient();
     if (!client) {
       return NextResponse.json({ error: "Jira not configured" }, { status: 400 });
     }
@@ -75,22 +79,20 @@ export async function POST(req: Request) {
     const timestamp = now();
     const imported: string[] = [];
 
-    for (const issue of issues) {
-      // Skip if already imported
-      const existing = db
-        .select()
-        .from(schema.tasks)
-        .where(eq(schema.tasks.jiraKey, issue.key))
-        .get();
+    // Batch fetch all existing jira keys in one query
+    const issueKeys = issues.map((i) => i.key);
+    const existingRows = issueKeys.length > 0
+      ? await db.select({ jiraKey: schema.tasks.jiraKey }).from(schema.tasks).where(inArray(schema.tasks.jiraKey, issueKeys))
+      : [];
+    const existingKeys = new Set(existingRows.map((r) => r.jiraKey));
 
-      if (existing) continue;
+    const newIssues = issues.filter((i) => !existingKeys.has(i.key));
 
-      const { status, column } = mapJiraStatus(issue.status);
-      const id = generateId();
-
-      db.insert(schema.tasks)
-        .values({
-          id,
+    if (newIssues.length > 0) {
+      const values = newIssues.map((issue, idx) => {
+        const { status, column } = mapJiraStatus(issue.status);
+        return {
+          id: generateId(),
           projectId,
           title: issue.summary,
           description: issue.description,
@@ -100,13 +102,13 @@ export async function POST(req: Request) {
           labels: JSON.stringify(issue.labels),
           jiraKey: issue.key,
           jiraSyncedAt: timestamp,
-          orderIndex: imported.length,
+          orderIndex: idx,
           createdAt: timestamp,
           updatedAt: timestamp,
-        })
-        .run();
-
-      imported.push(issue.key);
+        };
+      });
+      await db.insert(schema.tasks).values(values);
+      for (const v of values) imported.push(v.jiraKey!);
     }
 
     return NextResponse.json({

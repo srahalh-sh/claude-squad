@@ -9,44 +9,55 @@ import {
   Bot,
   TrendingUp,
   DollarSign,
+  Cpu,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useAgentStore } from "@/stores/agent-store";
+import { useProjectStore } from "@/stores/project-store";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ROLE_AVATARS, ROLE_COLORS } from "@/types/agent";
 
-interface TaskMetrics {
-  total: number;
-  byColumn: Record<string, number>;
-  byAgent: Record<string, number>;
+interface MetricsData {
+  tasks: {
+    total: number;
+    byColumn: Record<string, number>;
+    completionRate: number;
+    completedToday: number;
+  };
+  agents: {
+    total: number;
+    active: number;
+    sessionsToday: number;
+    totalCostUsd: number;
+    totalTokensUsed: number;
+  };
 }
 
 export default function MetricsPage() {
-  const { agents } = useAgentStore();
-  const [tasks, setTasks] = useState<Record<string, unknown>[]>([]);
+  const { agents, runtimeStates } = useAgentStore();
+  const { activeProjectId } = useProjectStore();
+  const [metrics, setMetrics] = useState<MetricsData | null>(null);
 
   useEffect(() => {
-    fetch("/api/tasks")
+    if (!activeProjectId) return;
+    fetch(`/api/metrics?projectId=${encodeURIComponent(activeProjectId)}`)
       .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) setTasks(data);
+      .then((data: MetricsData) => {
+        if (data && data.tasks) setMetrics(data);
       })
       .catch(() => {});
-  }, []);
+  }, [activeProjectId]);
 
-  const tasksByColumn = tasks.reduce<Record<string, number>>(
-    (acc, t) => {
-      const col = (t.column as string) || "todo";
-      acc[col] = (acc[col] || 0) + 1;
-      return acc;
-    },
-    {}
-  );
-
+  const tasksByColumn = metrics?.tasks.byColumn ?? {};
+  const totalTasks = metrics?.tasks.total ?? 0;
   const completedTasks = tasksByColumn["done"] || 0;
   const inProgressTasks = tasksByColumn["in_progress"] || 0;
-  const totalTasks = tasks.length;
+  const completionRate = metrics?.tasks.completionRate ?? 0;
+  const completedToday = metrics?.tasks.completedToday ?? 0;
+  const totalCostUsd = metrics?.agents.totalCostUsd ?? 0;
+  const totalTokensUsed = metrics?.agents.totalTokensUsed ?? 0;
+  const sessionsToday = metrics?.agents.sessionsToday ?? 0;
 
   return (
     <div className="h-full p-6">
@@ -58,7 +69,7 @@ export default function MetricsPage() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 mb-8">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Total Tasks</CardTitle>
@@ -80,9 +91,7 @@ export default function MetricsPage() {
           <CardContent>
             <div className="text-2xl font-bold">{completedTasks}</div>
             <p className="text-xs text-muted-foreground">
-              {totalTasks > 0
-                ? `${Math.round((completedTasks / totalTasks) * 100)}% completion rate`
-                : "No tasks yet"}
+              {totalTasks > 0 ? `${completionRate}% completion rate` : "No tasks yet"}
             </p>
           </CardContent>
         </Card>
@@ -109,6 +118,52 @@ export default function MetricsPage() {
             <div className="text-2xl font-bold">{agents.filter((a) => a.isActive).length}</div>
             <p className="text-xs text-muted-foreground">
               {agents.length} total configured
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Cost Today</CardTitle>
+            <DollarSign className="h-4 w-4 text-emerald-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {totalCostUsd > 0 ? `$${totalCostUsd.toFixed(4)}` : "$0.00"}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {sessionsToday} session{sessionsToday !== 1 ? "s" : ""} today
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Second row: tokens + completed today */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Tokens Used</CardTitle>
+            <Cpu className="h-4 w-4 text-orange-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {totalTokensUsed > 0 ? totalTokensUsed.toLocaleString() : "0"}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Across all sessions today
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Done Today</CardTitle>
+            <TrendingUp className="h-4 w-4 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{completedToday}</div>
+            <p className="text-xs text-muted-foreground">
+              Tasks completed today
             </p>
           </CardContent>
         </Card>
@@ -163,7 +218,7 @@ export default function MetricsPage() {
             ) : (
               <div className="space-y-3">
                 {agents.map((agent) => {
-                  const status = useAgentStore.getState().getAgentStatus(agent.id);
+                  const status = runtimeStates.get(agent.id)?.status || 'idle';
                   return (
                     <div key={agent.id} className="flex items-center gap-3">
                       <Avatar className="h-8 w-8">

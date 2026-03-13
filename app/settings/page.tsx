@@ -21,7 +21,7 @@ const sections = [
 
 export default function SettingsPage() {
   return (
-    <div className="h-full p-6 max-w-3xl">
+    <div className="h-full p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-sm text-muted-foreground">
@@ -29,11 +29,11 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-5">
         {sections.map((section) => (
-          <Link key={section.href} href={section.href}>
+          <Link key={section.href} href={section.href} className="block">
             <Card className="transition-colors hover:bg-accent/50 cursor-pointer">
-              <CardHeader className="flex flex-row items-center gap-4 py-4">
+              <CardHeader className="flex flex-row items-center gap-4 py-5">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
                   <section.icon className="h-5 w-5 text-muted-foreground" />
                 </div>

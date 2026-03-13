@@ -77,7 +77,7 @@ export class AgentCommunication {
       createdAt,
     };
 
-    db.insert(schema.chatMessages).values(row).run();
+    await db.insert(schema.chatMessages).values(row);
 
     const chatMessage: ChatMessage = {
       id,
@@ -108,12 +108,11 @@ export class AgentCommunication {
     const db = getDb();
 
     // Look for an existing individual room that has both participants
-    const existing = db
+    const allIndividualRooms = await db
       .select()
       .from(schema.chatRooms)
-      .where(eq(schema.chatRooms.type, 'individual'))
-      .all()
-      .find((r) => {
+      .where(eq(schema.chatRooms.type, 'individual'));
+    const existing = allIndividualRooms.find((r) => {
         const participants: string[] = parseJsonSafe<string[]>(r.participantIds, []);
         return (
           participants.includes(agentAId) &&
@@ -126,7 +125,7 @@ export class AgentCommunication {
 
     // Create new room
     const id = generateId();
-    db.insert(schema.chatRooms)
+    await db.insert(schema.chatRooms)
       .values({
         id,
         name: `${agentAId}:${agentBId}`,
@@ -135,8 +134,7 @@ export class AgentCommunication {
         taskId: taskId ?? null,
         isArchived: 0,
         createdAt: now(),
-      })
-      .run();
+      });
 
     return id;
   }
@@ -153,38 +151,35 @@ export class AgentCommunication {
 
     const roomName = taskId ? `team:task:${taskId}` : 'team:broadcast';
 
-    const existing = db
+    const [existing] = await db
       .select()
       .from(schema.chatRooms)
-      .where(eq(schema.chatRooms.name, roomName))
-      .get();
+      .where(eq(schema.chatRooms.name, roomName));
 
     if (existing) {
       // Ensure sender is in the participant list
       const participants: string[] = parseJsonSafe<string[]>(existing.participantIds, []);
       if (!participants.includes(fromAgentId)) {
         participants.push(fromAgentId);
-        db.update(schema.chatRooms)
+        await db.update(schema.chatRooms)
           .set({ participantIds: JSON.stringify(participants) })
-          .where(eq(schema.chatRooms.id, existing.id))
-          .run();
+          .where(eq(schema.chatRooms.id, existing.id));
       }
       return existing.id;
     }
 
     // Collect all active agent IDs to populate the room
-    const allAgents = db
+    const allAgents = await db
       .select({ id: schema.agents.id })
       .from(schema.agents)
-      .where(eq(schema.agents.isActive, 1))
-      .all();
+      .where(eq(schema.agents.isActive, 1));
 
     const participantIds = Array.from(
       new Set([fromAgentId, ...allAgents.map((a) => a.id)])
     );
 
     const id = generateId();
-    db.insert(schema.chatRooms)
+    await db.insert(schema.chatRooms)
       .values({
         id,
         name: roomName,
@@ -193,8 +188,7 @@ export class AgentCommunication {
         taskId: taskId ?? null,
         isArchived: 0,
         createdAt: now(),
-      })
-      .run();
+      });
 
     return id;
   }
@@ -210,16 +204,15 @@ export class AgentCommunication {
 
     const roomName = taskId ? `user:notifications:${taskId}` : `user:notifications:${agentId}`;
 
-    const existing = db
+    const [existing] = await db
       .select()
       .from(schema.chatRooms)
-      .where(eq(schema.chatRooms.name, roomName))
-      .get();
+      .where(eq(schema.chatRooms.name, roomName));
 
     if (existing) return existing.id;
 
     const id = generateId();
-    db.insert(schema.chatRooms)
+    await db.insert(schema.chatRooms)
       .values({
         id,
         name: roomName,
@@ -228,8 +221,7 @@ export class AgentCommunication {
         taskId: taskId ?? null,
         isArchived: 0,
         createdAt: now(),
-      })
-      .run();
+      });
 
     return id;
   }

@@ -38,21 +38,18 @@ export async function POST(req: Request) {
     ];
 
     for (const setting of settings) {
-      const existing = db
+      const [existing] = await db
         .select()
         .from(schema.settings)
-        .where(eq(schema.settings.key, setting.key))
-        .get();
+        .where(eq(schema.settings.key, setting.key));
 
       if (existing) {
-        db.update(schema.settings)
+        await db.update(schema.settings)
           .set({ value: setting.value, isEncrypted: setting.isEncrypted, updatedAt: timestamp })
-          .where(eq(schema.settings.key, setting.key))
-          .run();
+          .where(eq(schema.settings.key, setting.key));
       } else {
-        db.insert(schema.settings)
-          .values({ ...setting, updatedAt: timestamp })
-          .run();
+        await db.insert(schema.settings)
+          .values({ ...setting, updatedAt: timestamp });
       }
     }
 

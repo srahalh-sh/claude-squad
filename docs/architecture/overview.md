@@ -1,6 +1,6 @@
 # Arquitectura
 
-Claude Squad es una aplicacion **full-stack local** construida con Next.js 15 que orquesta agentes de IA para desarrollo de software.
+Claude Squad es una aplicacion **full-stack local** construida con Next.js 16 que orquesta agentes de IA para desarrollo de software.
 
 ## Diagrama General
 

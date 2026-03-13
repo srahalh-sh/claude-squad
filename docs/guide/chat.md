@@ -72,11 +72,27 @@ El autocompletado muestra los agentes disponibles mientras escribes.
 
 ## Streaming en Tiempo Real
 
-Los mensajes se transmiten via **Server-Sent Events (SSE)**. Cuando un agente esta trabajando, puedes ver su progreso en tiempo real en el chat:
+Los mensajes se transmiten via **Server-Sent Events (SSE)**. Todos los chats comparten una unica conexion SSE (`useNotifications`) que:
+
+- Recibe mensajes de todas las rooms
+- Los despacha via Zustand
+- Maneja notificaciones del usuario
+
+Cuando un agente esta trabajando, puedes ver su progreso en tiempo real en el chat:
 
 - Herramientas que esta usando
 - Archivos que esta leyendo/editando
 - Decisiones que esta tomando
+
+## Feedback de Error
+
+Cuando un agente falla al responder:
+
+1. El error se inserta como mensaje en la DB
+2. Se emite via SSE
+3. Aparece como mensaje de error en el chat
+
+Esto reemplaza el indicador de "escribiendo" infinito con feedback claro del problema.
 
 ## Comunicacion entre Agentes
 

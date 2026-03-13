@@ -104,11 +104,8 @@ function parseRawMessage(raw: RawStreamMessage): ClaudeStreamEvent | null {
           data: { sessionId: msg.session_id, message: msg.message },
         };
       }
-      return {
-        type: 'system:init' as ClaudeStreamEventType,
-        timestamp: now,
-        data: { message: msg.message },
-      };
+      // Non-init system messages (ping, heartbeat, etc.) — ignore
+      return null;
     }
 
     case 'result': {

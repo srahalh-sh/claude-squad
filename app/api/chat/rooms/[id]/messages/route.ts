@@ -32,16 +32,6 @@ export async function GET(
 
     const db = getDb();
 
-    // Verify room exists
-    const roomRows = await db
-      .select()
-      .from(schema.chatRooms)
-      .where(eq(schema.chatRooms.id, id));
-
-    if (roomRows.length === 0) {
-      return NextResponse.json({ error: 'Chat room not found' }, { status: 404 });
-    }
-
     const rows = await db
       .select()
       .from(schema.chatMessages)
@@ -95,16 +85,6 @@ export async function POST(
     }
 
     const db = getDb();
-
-    // Verify room exists
-    const roomRows = await db
-      .select()
-      .from(schema.chatRooms)
-      .where(eq(schema.chatRooms.id, id));
-
-    if (roomRows.length === 0) {
-      return NextResponse.json({ error: 'Chat room not found' }, { status: 404 });
-    }
 
     const ts = now();
     const msgId = generateId();

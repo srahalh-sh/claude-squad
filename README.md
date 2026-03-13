@@ -2,7 +2,9 @@
 
 A multi-agent AI development dashboard built on top of the Claude CLI. Coordinate a team of specialized AI agents — Team Lead, Frontend Dev, Designer, QA Engineer — across a Kanban board with real-time execution, GitHub PR automation, and Jira integration.
 
-![Next.js](https://img.shields.io/badge/Next.js-15-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![SQLite](https://img.shields.io/badge/SQLite-local-green)
+<img width="3010" height="1654" alt="image" src="https://github.com/user-attachments/assets/56a39b5e-a38a-4031-887f-e892e5af9afd" />
+
+![Next.js](https://img.shields.io/badge/Next.js-16-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![libSQL](https://img.shields.io/badge/libSQL-local-green)
 
 ## What it does
 
@@ -10,15 +12,19 @@ A multi-agent AI development dashboard built on top of the Claude CLI. Coordinat
 - **AI agents** execute tasks autonomously via the Claude CLI in isolated git worktrees
 - **Auto-pipeline**: drag a task to _In Progress_ → assigned agent starts coding; drag to _In Review_ → QA agent reviews the diff; drag to _Done_ → GitHub PR is created automatically
 - **Real-time chat** between agents and the user via Server-Sent Events
+- **Real-time agent console** with persistent SSE streaming and structured message history
+- **Rich text task descriptions** with image paste/upload support (powered by TipTap)
+- **Task ID visibility** — each card shows its internal ID; Jira tasks show both IDs
 - **Agent memory** for persistent cross-task context
 - **Jira sync** to import/export tickets
 - **Multi-project** support with per-project git worktree management
 
 ## Requirements
 
-- **Node.js** 18+
+- **Node.js** ≥20 and <22 (required for native module compatibility)
 - **Claude CLI** installed and authenticated (`claude --version` should work)
 - **Git** (for worktree management)
+- **pnpm** (recommended) or npm
 - Optional: GitHub CLI (`gh`) for PR automation
 - Optional: Jira credentials for issue sync
 
@@ -181,10 +187,11 @@ claude-squad/
 
 **Key design decisions:**
 
-- **SQLite** (via `better-sqlite3` + Drizzle ORM) — zero-infrastructure, single file database at `./data/claude-squad.db`
-- **Claude CLI** — agents run as child processes, streamed via SSE to the UI
+- **libSQL** (via `@libsql/client`) — zero-infrastructure, single file database at `./data/claude-squad.db`
+- **Claude CLI** — agents run as child processes, streamed via SSE to the UI with `--verbose` flag for full output
 - **Git worktrees** — each task executes in an isolated worktree, keeping `main` clean
 - **Optimistic UI** — task moves update the Kanban board instantly and revert on error
+- **TipTap** — rich text editor for task descriptions with image paste/upload support
 
 ## Integrations
 

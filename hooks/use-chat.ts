@@ -65,6 +65,7 @@ export function useChatRooms(params?: { participantId?: string; taskId?: string 
       setRooms(rooms);
       return rooms;
     },
+    staleTime: 60_000,
   });
 }
 
@@ -80,6 +81,7 @@ export function useChatMessages(roomId: string | null) {
       return data.messages;
     },
     enabled: !!roomId,
+    staleTime: 30_000, // don't refetch on every room switch
   });
 }
 
@@ -104,7 +106,7 @@ export function useSendMessage() {
     mutationFn: sendMessage,
     onSuccess: (message) => {
       appendMessage(message.chatRoomId, message);
-      qc.invalidateQueries({ queryKey: messagesKey(message.chatRoomId) });
+      // SSE handles real-time updates; no need to invalidate query cache
     },
   });
 }

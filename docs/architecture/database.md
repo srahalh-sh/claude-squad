@@ -144,6 +144,9 @@ CREATE INDEX idx_tasks_jira ON tasks(jiraKey);
 CREATE INDEX idx_sessions_agent ON agent_sessions(agentId);
 CREATE INDEX idx_sessions_task ON agent_sessions(taskId);
 CREATE INDEX idx_messages_room ON chat_messages(chatRoomId);
+CREATE INDEX idx_chat_messages_room_created ON chat_messages(chat_room_id, created_at);
 CREATE INDEX idx_memory_project ON memory_entries(projectId);
 CREATE INDEX idx_memory_agent ON memory_entries(agentId);
 ```
+
+El indice `idx_chat_messages_room_created` optimiza la paginacion de mensajes por room.

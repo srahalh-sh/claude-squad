@@ -14,11 +14,10 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
 
   const db = getDb();
-  const dbSession = await db
+  const [dbSession] = await db
     .select()
     .from(schema.agentSessions)
-    .where(eq(schema.agentSessions.id, id))
-    .get();
+    .where(eq(schema.agentSessions.id, id));
 
   if (!dbSession) {
     return NextResponse.json({ error: `Session ${id} not found` }, { status: 404 });
@@ -40,11 +39,10 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
   if (!stopped) {
     // Session not running in memory, but check DB to return a useful error
     const db = getDb();
-    const dbSession = await db
+    const [dbSession] = await db
       .select()
       .from(schema.agentSessions)
-      .where(eq(schema.agentSessions.id, id))
-      .get();
+      .where(eq(schema.agentSessions.id, id));
 
     if (!dbSession) {
       return NextResponse.json({ error: `Session ${id} not found` }, { status: 404 });
@@ -57,10 +55,9 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
   // Update DB status
   try {
     const db = getDb();
-    db.update(schema.agentSessions)
+    await db.update(schema.agentSessions)
       .set({ status: 'stopped', endedAt: Date.now() })
-      .where(eq(schema.agentSessions.id, id))
-      .run();
+      .where(eq(schema.agentSessions.id, id));
   } catch (err) {
     console.error('[API /claude/sessions DELETE] DB update error:', err);
   }
