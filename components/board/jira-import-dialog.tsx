@@ -67,7 +67,7 @@ export function JiraImportDialog({ projectId }: { projectId: string | null }) {
         <Import className="h-3.5 w-3.5" />
         Import from Jira
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Import from Jira</DialogTitle>
           <DialogDescription>

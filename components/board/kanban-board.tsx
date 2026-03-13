@@ -19,7 +19,7 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { KanbanColumn } from "./kanban-column";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import {
   Dialog,
   DialogContent,
@@ -180,7 +180,7 @@ export function KanbanBoard() {
       await createTask({
         projectId: activeProjectId,
         title: form.title.trim(),
-        description: form.description.trim() || undefined,
+        description: form.description.replace(/<[^>]*>/g, "").trim() ? form.description : undefined,
         priority: form.priority,
         labels,
       });
@@ -260,7 +260,7 @@ export function KanbanBoard() {
 
       {/* New Task Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>New Task</DialogTitle>
           </DialogHeader>
@@ -278,11 +278,11 @@ export function KanbanBoard() {
 
             <div className="space-y-1">
               <label className="text-sm font-medium">Description</label>
-              <Textarea
-                placeholder="Optional description"
-                rows={3}
+              <RichTextEditor
                 value={form.description}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, description: v }))}
+                placeholder="Optional description"
+                minHeight="160px"
               />
             </div>
 

@@ -66,6 +66,8 @@ export interface SpawnClaudeOptions {
   additionalDirs?: string[];
   appendSystemPrompt?: string;
   prompt: string;
+  /** Maximum time in ms the process may run before being killed. Default: 600000 (10 min). */
+  maxDurationMs?: number;
 }
 
 export interface ClaudeAuthStatus {

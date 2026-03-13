@@ -99,7 +99,7 @@ EventBus.emit(claude:stream:{sessionId})
 
 ## Reconexion
 
-El hook `useClaudeStream` implementa reconexion automatica con backoff exponencial:
+Ambos `useClaudeStream` y `AgentConsole` implementan reconexion automatica con backoff exponencial:
 
 - Intento 1: 1 segundo
 - Intento 2: 2 segundos
@@ -107,6 +107,31 @@ El hook `useClaudeStream` implementa reconexion automatica con backoff exponenci
 - Intento 4: 8 segundos
 - Intento 5: 16 segundos
 - Despues: abandona
+
+## Consolidacion SSE
+
+Hay **una unica conexion SSE** para todos los mensajes de chat (`useNotifications`):
+
+```
+→ Conexion SSE unica (/api/chat/stream)
+  ├── Lee mensajes de todas las rooms
+  ├── Empuja a Zustand via appendMessage()
+  └── Maneja notificaciones del usuario
+```
+
+Esto elimina la necesidad de multiples EventSource por room, reduciendo overhead y evitando reconnects innecesarios.
+
+## Render Batching (RAF)
+
+El `AgentConsole` usa requestAnimationFrame para buffer eventos:
+
+```
+1. Evento SSE → agregar a buffer
+2. RAF tick → setState con todo el buffer
+3. React re-render unico (cap ~60fps)
+```
+
+Esto previene la sobrecarga de renders cuando hay muchos eventos rapido.
 
 ## Output Parser
 

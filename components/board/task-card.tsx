@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import {
   Dialog,
   DialogContent,
@@ -95,7 +95,7 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
     try {
       await updateTask(task.id, {
         title: editTitle.trim(),
-        description: editDescription.trim() || undefined,
+        description: editDescription.replace(/<[^>]*>/g, "").trim() ? editDescription : undefined,
         priority: editPriority,
         labels: editLabels
           .split(",")
@@ -154,9 +154,12 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
           >
             {task.priority}
           </Badge>
+          <span className="text-[10px] font-mono text-muted-foreground/60" title={`Internal ID: ${task.id}`}>
+            #{task.id.slice(0, 8)}
+          </span>
           {task.jiraKey && (
             <span className="flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground">
-              {task.jiraKey}
+              · {task.jiraKey}
               <ExternalLink className="h-2.5 w-2.5" />
             </span>
           )}
@@ -284,7 +287,7 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
 
       {/* Edit Dialog */}
       <Dialog open={showEdit} onOpenChange={setShowEdit}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit Task</DialogTitle>
           </DialogHeader>
@@ -300,12 +303,11 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium">Description</label>
-              <Textarea
+              <RichTextEditor
                 value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
+                onChange={setEditDescription}
                 placeholder="Task description (optional)"
-                rows={3}
-                className="resize-none"
+                minHeight="180px"
               />
             </div>
             <div>
@@ -345,7 +347,7 @@ export function TaskCard({ task, isDragging = false }: TaskCardProps) {
       {/* Agent Console Dialog */}
       {assignedAgent && (
         <Dialog open={showConsole} onOpenChange={setShowConsole}>
-          <DialogContent className="sm:max-w-2xl">
+          <DialogContent className="sm:max-w-4xl">
             <DialogHeader>
               <DialogTitle>Agent Console — {assignedAgent.name}</DialogTitle>
             </DialogHeader>

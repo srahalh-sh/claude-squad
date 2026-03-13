@@ -4,7 +4,7 @@ import { KanbanBoard } from "@/components/board/kanban-board";
 
 export default function DashboardPage() {
   return (
-    <div className="h-full p-4">
+    <div className="h-full p-6">
       <KanbanBoard />
     </div>
   );

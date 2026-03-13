@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { ArrowDown, Loader2, Users } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -26,13 +26,12 @@ const PAGE_SIZE = 50;
 const EMPTY_MESSAGES: ChatMessage[] = [];
 
 export function ChatRoomView({ room, agents, headerActions }: ChatRoomViewProps) {
-  const agentsById = new Map(agents.map((a) => [a.id, a]));
+  const agentsById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
   // Use a stable fallback to avoid new array reference on every render (infinite loop)
   const messagesFromStore = useChatStore((s) => s.messagesByRoom.get(room.id) ?? EMPTY_MESSAGES);
   const fetchMessages = useChatStore((s) => s.fetchMessages);
   const subscribeToRoom = useChatStore((s) => s.subscribeToRoom);
   const unsubscribeFromRoom = useChatStore((s) => s.unsubscribeFromRoom);
-  const appendMessage = useChatStore((s) => s.appendMessage);
 
   const activeProjectId = useProjectStore((s) => s.activeProjectId);
 
@@ -111,59 +110,30 @@ export function ChatRoomView({ room, agents, headerActions }: ChatRoomViewProps)
     });
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
 
-    // Trigger agent response for individual rooms
+    // Trigger agent response — fire and forget (202). The SSE delivers the reply.
+    const triggerRespond = (agentId: string) =>
+      fetch(`/api/chat/rooms/${room.id}/respond`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, projectId: activeProjectId }),
+      }).catch((err) => console.error("Agent respond error:", err));
+
     if (agentParticipant) {
       setIsAgentTyping(true);
-      try {
-        const res = await fetch(`/api/chat/rooms/${room.id}/respond`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agentId: agentParticipant.id, projectId: activeProjectId }),
-        });
-        if (res.ok) {
-          const msg = await res.json();
-          if (msg.id) appendMessage(room.id, msg);
-        }
-      } catch (err) {
-        console.error("Agent respond error:", err);
-      } finally {
-        setIsAgentTyping(false);
-        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-      }
+      triggerRespond(agentParticipant.id).finally(() => setIsAgentTyping(false));
     }
 
-    // Trigger agent responses for group rooms
     if (room.type === "group" && groupParticipants.length > 0) {
-      // Check for @mentions in the message
       const mentionRegex = /@(\w[\w\s]*?)(?=\s|$|[,!?.])/g;
       const mentions = [...content.matchAll(mentionRegex)].map((m) => m[1].toLowerCase().trim());
-
       const respondingAgents = mentions.length > 0
         ? groupParticipants.filter((a) => mentions.some((m) => a.name.toLowerCase().includes(m)))
         : groupParticipants;
 
       if (respondingAgents.length > 0) {
         setIsAgentTyping(true);
-        try {
-          // Respond sequentially so messages appear in order
-          for (const agent of respondingAgents) {
-            const res = await fetch(`/api/chat/rooms/${room.id}/respond`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ agentId: agent.id, projectId: activeProjectId }),
-            });
-            if (res.ok) {
-              const msg = await res.json();
-              if (msg.id) appendMessage(room.id, msg);
-            }
-            bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-          }
-        } catch (err) {
-          console.error("Group agent respond error:", err);
-        } finally {
-          setIsAgentTyping(false);
-          bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-        }
+        Promise.all(respondingAgents.map((a) => triggerRespond(a.id)))
+          .finally(() => setIsAgentTyping(false));
       }
     }
   };

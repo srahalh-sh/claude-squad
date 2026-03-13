@@ -2,21 +2,25 @@ import { NextResponse } from "next/server";
 import { JiraClient } from "@/lib/jira/client";
 import { getDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { decrypt } from "@/lib/encryption";
 
 async function getJiraClient(): Promise<JiraClient | null> {
   const db = getDb();
-  const [baseUrl] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.baseUrl"));
-  const [email] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.email"));
-  const [apiToken] = await db.select().from(schema.settings).where(eq(schema.settings.key, "jira.apiToken"));
+  const rows = await db.select().from(schema.settings).where(
+    inArray(schema.settings.key, ["jira.baseUrl", "jira.email", "jira.apiToken"])
+  );
+  const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const baseUrl = map["jira.baseUrl"];
+  const email = map["jira.email"];
+  const apiToken = map["jira.apiToken"];
 
   if (!baseUrl || !email || !apiToken) return null;
 
   return new JiraClient({
-    baseUrl: baseUrl.value,
-    email: email.value,
-    apiToken: decrypt(apiToken.value),
+    baseUrl,
+    email,
+    apiToken: decrypt(apiToken),
   });
 }
 

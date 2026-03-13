@@ -22,26 +22,74 @@ Claude Squad **no usa la API de Anthropic directamente**. En su lugar, spawna pr
 ### Flujo
 
 ```
-AgentExecutor
-  → SessionManager.startSession()
-    → ClaudeCLI.spawn()
-      → child_process.spawn('claude', [...args])
-        → stdout: stream-json events
-        → OutputParser → EventBus → SSE → UI
+                    AgentExecutor
+                        │
+        ┌───────────────┼───────────────┐
+        │                               │
+        ▼ (ejecucion larga)             ▼ (ejecutar una vez)
+    spawn()                         runOnce()
+        │                               │
+        ├→ stdout: stream-json     ├→ stdout: full text
+        ├→ OutputParser            ├→ collectResponse()
+        ├→ EventBus                └→ return parsed result
+        └→ SSE → UI
+```
+
+### Metodos de ClaudeCLI
+
+#### spawn() - Streaming (agentes autonomos)
+
+```typescript
+const process = await claudeCLI.spawn({
+  model: 'claude-opus-4-5',
+  systemPrompt: '...',
+  worktreePath: '/path',
+  maxDurationMs: 600000, // 10 min (default)
+});
+// Emite eventos via EventBus continuamente
+```
+
+#### runOnce() - Bloqueante (respuestas de chat)
+
+```typescript
+const result = await claudeCLI.runOnce({
+  model: 'claude-sonnet-4-5',
+  systemPrompt: '...',
+  prompt: 'User question...',
+  maxDurationMs: 600000,
+});
+// Retorna texto completo cuando termina
 ```
 
 ### Argumentos del CLI
 
 | Flag | Valor | Descripcion |
 |---|---|---|
-| `--output-format` | `stream-json` | Formato de salida estructurado |
+| `--output-format` | `stream-json` o `text` | Formato de salida |
 | `--model` | `claude-opus-4-5` | Modelo a usar |
 | `--system-prompt` | `<prompt>` | System prompt del agente |
-| `--permission-mode` | `dontAsk` | Modo de permisos |
+| `--permission-mode` | `bypassPermissions` | Modo de permisos |
 | `--max-budget-usd` | `3` | Limite de gasto |
 | `--allowedTools` | `Read,Edit,...` | Herramientas permitidas |
 | `--mcp-config` | `<path>` | Configuracion MCP |
 | `-p` | `<prompt>` | Prompt de la tarea |
+
+### Timeout de Procesos
+
+Ambos `spawn()` y `runOnce()` soportan `maxDurationMs` (default 10 minutos):
+
+```
+Process activo
+  │ (time > maxDurationMs)
+  ▼
+  SIGTERM (graceful shutdown)
+    │ (no termina en 5s)
+    ▼
+    SIGKILL (force kill)
+      │
+      ▼
+    status: failed
+```
 
 ## Sesiones
 

@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useAgentStore } from "@/stores/agent-store";
 import { useChatStore } from "@/stores/chat-store";
 import { useChatRooms, useCreateRoom } from "@/hooks/use-chat";
+import { useAgents } from "@/hooks/use-agents";
 import { ChatRoomView } from "@/components/chat/chat-room-view";
 import { SplitChatConsole } from "@/components/chat/split-chat-console";
 import { ROLE_AVATARS, ROLE_COLORS } from "@/types/agent";
@@ -131,7 +132,8 @@ function GroupRoomItem({
 }
 
 export function ChatPanel() {
-  const { agents } = useAgentStore();
+  const { data: fetchedAgents = [], isLoading: agentsLoading } = useAgents();
+  const agents = fetchedAgents;
   const [activeTab, setActiveTab] = useState("agents");
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
@@ -205,20 +207,20 @@ export function ChatPanel() {
         {activeRoom ? (
           /* Active chat room view */
           <div className="flex h-full flex-col">
-            <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+            <div className="flex h-14 items-center gap-2 border-b border-border px-4">
               <button
                 onClick={() => setActiveRoom(null)}
-                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                 title="Back to list"
               >
                 <X className="h-4 w-4" />
               </button>
-              <span className="flex-1 text-xs text-muted-foreground">
+              <span className="flex-1 truncate text-sm font-medium">
                 {activeRoom?.name}
               </span>
               <button
                 onClick={async () => { if (activeRoomId) await clearMessages(activeRoomId); }}
-                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                 title="Clear messages"
               >
                 <Eraser className="h-4 w-4" />
@@ -229,7 +231,7 @@ export function ChatPanel() {
                     await deleteRoom(activeRoomId);
                   }
                 }}
-                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-destructive"
+                className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive"
                 title="Delete chat"
               >
                 <Trash2 className="h-4 w-4" />
@@ -246,7 +248,7 @@ export function ChatPanel() {
             onValueChange={setActiveTab}
             className="flex h-full flex-col"
           >
-            <div className="border-b border-border px-3 pt-2">
+            <div className="flex h-14 items-center border-b border-border px-4">
               <TabsList className="w-full">
                 <TabsTrigger value="agents" className="flex-1 gap-1.5">
                   <Bot className="h-3.5 w-3.5" />
@@ -262,7 +264,12 @@ export function ChatPanel() {
             <TabsContent value="agents" className="mt-0 flex-1 overflow-hidden">
               <ScrollArea className="h-full">
                 <div className="space-y-0.5 p-2">
-                  {agents.length === 0 ? (
+                  {agentsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-8 text-center text-sm text-muted-foreground">
+                      <Loader2 className="mb-2 h-6 w-6 animate-spin" />
+                      <p className="text-xs">Loading agents...</p>
+                    </div>
+                  ) : agents.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-8 text-center text-sm text-muted-foreground">
                       <Bot className="mb-2 h-8 w-8" />
                       <p>No agents configured yet</p>
@@ -333,7 +340,7 @@ export function ChatPanel() {
 
       {/* Create group dialog */}
       <Dialog open={showCreateGroup} onOpenChange={setShowCreateGroup}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New group chat</DialogTitle>
           </DialogHeader>

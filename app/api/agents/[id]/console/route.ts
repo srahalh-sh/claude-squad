@@ -6,6 +6,16 @@ import { eq, and } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Console event types sent over the SSE stream.
+ *
+ * - "event"  : a structured ClaudeStreamEvent (assistant:text, assistant:tool_use,
+ *              tool:result, system:init, system:done, system:error, system:ping)
+ * - "user"   : a message the user sent via the /message endpoint
+ * - "done"   : signals the current Claude run finished
+ * - "ping"   : heartbeat keepalive
+ */
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -25,18 +35,14 @@ export async function GET(
     )
     .limit(1);
 
-  const session = sessions[0];
-  if (!session) {
-    return new Response(
-      JSON.stringify({ error: 'No running session found for this agent' }),
-      { status: 404, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const sessionId = session.claudeSessionId ?? session.id;
+  // Use the running session's stream key, or fall back to agentId.
+  const sessionId = sessions[0]
+    ? (sessions[0].claudeSessionId ?? sessions[0].id)
+    : agentId;
 
   let removeStreamListener: (() => void) | undefined;
   let removeDoneListener: (() => void) | undefined;
+  let removeUserMsgListener: (() => void) | undefined;
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 
   const stream = new ReadableStream({
@@ -56,28 +62,26 @@ export async function GET(
         send({ type: 'ping' });
       }, 15000);
 
+      // Forward structured ClaudeStreamEvents as-is
       removeStreamListener = eventBus.on(
         EVENTS.claudeStream(sessionId),
         (data) => {
-          const chunk = data as { data?: { text?: string }; text?: string };
-          const content =
-            chunk?.data && typeof (chunk.data as { text?: string }).text === 'string'
-              ? (chunk.data as { text: string }).text
-              : typeof (chunk as { text?: string }).text === 'string'
-              ? (chunk as { text: string }).text
-              : JSON.stringify(data);
-          send({ type: 'chunk', content });
+          const event = data as { type?: string; timestamp?: number; data?: unknown };
+          send({ type: 'event', event });
+        }
+      );
+
+      // Forward user messages so the console can display them
+      removeUserMsgListener = eventBus.on(
+        EVENTS.userMessage(sessionId),
+        (data) => {
+          const msg = data as { content: string; timestamp: number };
+          send({ type: 'user', content: msg.content, timestamp: msg.timestamp });
         }
       );
 
       removeDoneListener = eventBus.on(EVENTS.claudeDone(sessionId), () => {
         send({ type: 'done' });
-        clearInterval(heartbeatTimer);
-        try {
-          controller.close();
-        } catch {
-          // Already closed
-        }
       });
     },
 
@@ -85,6 +89,7 @@ export async function GET(
       clearInterval(heartbeatTimer);
       removeStreamListener?.();
       removeDoneListener?.();
+      removeUserMsgListener?.();
     },
   });
 
@@ -92,6 +97,7 @@ export async function GET(
     clearInterval(heartbeatTimer);
     removeStreamListener?.();
     removeDoneListener?.();
+    removeUserMsgListener?.();
   });
 
   return new Response(stream, {

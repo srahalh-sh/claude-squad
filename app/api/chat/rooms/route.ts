@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import * as schema from '@/lib/db/schema';
-import { eq, or, like } from 'drizzle-orm';
+import { eq, and, like } from 'drizzle-orm';
 import { generateId, now, parseJsonSafe } from '@/lib/utils';
 import type { CreateChatRoomInput, ChatRoom } from '@/types/chat';
 
@@ -24,18 +24,18 @@ export async function GET(request: NextRequest) {
     const taskId = searchParams.get('taskId');
 
     const db = getDb();
-    let rows = await db.select().from(schema.chatRooms);
-
+    const conditions = [];
     if (taskId) {
-      rows = rows.filter((r) => r.taskId === taskId);
+      conditions.push(eq(schema.chatRooms.taskId, taskId));
+    }
+    if (participantId) {
+      conditions.push(like(schema.chatRooms.participantIds, `%"${participantId}"%`));
     }
 
-    if (participantId) {
-      rows = rows.filter((r) => {
-        const ids = parseJsonSafe<string[]>(r.participantIds, []);
-        return ids.includes(participantId);
-      });
-    }
+    const query = db.select().from(schema.chatRooms);
+    const rows = conditions.length > 0
+      ? await query.where(conditions.length === 1 ? conditions[0] : and(...conditions))
+      : await query;
 
     return NextResponse.json(rows.map(parseRoom));
   } catch (error) {

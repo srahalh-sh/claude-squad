@@ -13,19 +13,23 @@ function ensureDbDir() {
   }
 }
 
-let _db: ReturnType<typeof createDb> | null = null;
+type DbInstance = ReturnType<typeof drizzle<typeof schema>>;
 
-function createDb() {
+function createDb(): DbInstance {
   ensureDbDir();
   const client = createClient({ url: `file:${DB_PATH}` });
   return drizzle(client, { schema });
 }
 
-export function getDb() {
-  if (!_db) {
-    _db = createDb();
+// Use globalThis so the singleton survives Next.js hot-module reloads in dev.
+// Without this, every HMR reload creates a new libsql connection, causing slowness.
+const g = globalThis as typeof globalThis & { __claudeSquadDb?: DbInstance };
+
+export function getDb(): DbInstance {
+  if (!g.__claudeSquadDb) {
+    g.__claudeSquadDb = createDb();
   }
-  return _db;
+  return g.__claudeSquadDb;
 }
 
 export async function initDb(): Promise<void> {

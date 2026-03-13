@@ -146,6 +146,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_agent ON tasks(assigned_agent_id);
 CREATE INDEX IF NOT EXISTS idx_agent_sessions_agent ON agent_sessions(agent_id);
 CREATE INDEX IF NOT EXISTS idx_agent_sessions_task ON agent_sessions(task_id);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_room ON chat_messages(chat_room_id);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_room_created ON chat_messages(chat_room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_memory_project ON memory_entries(project_id);
 CREATE INDEX IF NOT EXISTS idx_memory_agent ON memory_entries(agent_id);
 CREATE INDEX IF NOT EXISTS idx_worktrees_project ON worktrees(project_id);
